@@ -67,14 +67,14 @@ services:
     ports:
       - 16686:16686
       - 4318:4318
-  # pwa:
-  #   build:
-  #     context: ./pwa
-  #   ports:
-  #     - 3000:80
-  #   depends_on:
-  #     keycloak:
-  #       condition: service_healthy
+  pwa:
+    build:
+      context: ./pwa
+    ports:
+      - 3000:80
+    depends_on:
+      keycloak:
+        condition: service_healthy
   # ssr:
   #   build:
   #     context: ./ssr
