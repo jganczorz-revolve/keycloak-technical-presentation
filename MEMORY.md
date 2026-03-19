@@ -9,7 +9,8 @@
 | 2 | `docker-compose.yml` updates | ✅ Done |
 | 3 | `express/` app | ✅ Done |
 | 4 | `pwa/` app | ✅ Done |
-| 5 | `ssr/` app | ⏳ Pending |
+| 5 | `ssr/` app | ✅ Done |
+| 5b | `ssr/` session refactor: split cookies | ⏳ Next |
 | 6 | `mobile/` app | ⏳ Pending |
 | 7 | OpenTelemetry (all apps) | ⏳ Pending |
 

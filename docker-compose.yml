@@ -75,23 +75,24 @@ services:
     depends_on:
       keycloak:
         condition: service_healthy
-  # ssr:
-  #   build:
-  #     context: ./ssr
-  #   ports:
-  #     - 3001:3000
-  #   depends_on:
-  #     keycloak:
-  #       condition: service_healthy
-  #   environment:
-  #     KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-  #     KEYCLOAK_PUBLIC_URL: http://localhost:8080
-  #     KEYCLOAK_REALM: demo
-  #     KEYCLOAK_CLIENT_ID: ssr-client
-  #     KEYCLOAK_CLIENT_SECRET: ssr-client-secret
-  #     SESSION_SECRET: "demo-session-secret-32-chars-long!!"
-  #     APP_URL: http://localhost:3001
-  #     OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  ssr:
+    build:
+      context: ./ssr
+    ports:
+      - 3001:3000
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_PUBLIC_URL: http://localhost:8080
+      KEYCLOAK_REALM: demo
+      KEYCLOAK_CLIENT_ID: ssr-client
+      KEYCLOAK_CLIENT_SECRET: ssr-client-secret
+      SESSION_SECRET: "demo-session-secret-32-chars-long!!"
+      APP_URL: http://localhost:3001
+      COOKIE_SECURE: "false"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
   express:
     build:
       context: ./express

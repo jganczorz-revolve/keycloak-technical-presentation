@@ -161,27 +161,74 @@ command: ["--collector.otlp.http.cors.allowed-origins=http://localhost:3000"]
 
 ---
 
-## Phase 5 — SSR (Next.js 14 Pages Router + Custom Auth Routes)
+## Phase 5 — SSR (Next.js 14 App Router + Custom Auth Routes)
 
 **Libraries:** `next` 14.x, `openid-client` 5.x, `iron-session` 8.x
 
-### Session strategy:
-- `access_token` cookie: `maxAge = token.expires_in` (expires with token)
-- `refresh_token` cookie: session cookie (no `maxAge` — cleared on browser close)
-- Both cookies: HTTP-only, sameSite: lax
+### Session strategy (current — single cookie):
+- Single encrypted `session` iron-session cookie holds all session data (`accessToken`, `refreshToken`, `idToken`, `expiresAt`, `user`)
+- HTTP-only, sameSite: lax, secure controlled by `COOKIE_SECURE` env var
 
 ### Auth routes:
-- `GET /api/auth/login` — generate `state`, redirect to Keycloak
-- `GET /api/auth/callback` — validate `state`, exchange code for tokens, save to cookies
+- `GET /api/auth/login` — generate `state` + PKCE, store in session, redirect to Keycloak
+- `GET /api/auth/callback` — validate `state`, exchange code, save tokens to session
 - `GET /api/auth/logout` — destroy session, redirect to Keycloak `end_session_endpoint`
-- `POST /api/auth/refresh` — refresh access token, update cookies
+- `GET /api/auth/refresh` — refresh access token, update session
 
 ### Docker networking (critical):
 - Server-side calls: `KEYCLOAK_INTERNAL_URL` (`http://keycloak:8080`)
 - Browser redirect URIs: `KEYCLOAK_PUBLIC_URL` (`http://localhost:8080`)
-- Pass `{ issuer: KEYCLOAK_PUBLIC_URL }` explicitly to `client.callback()` to avoid issuer mismatch
+- Issuer metadata patched after discovery: `authorization_endpoint` + `end_session_endpoint` rewritten to public URL; token/jwks endpoints kept internal
+- All server-side redirects use `APP_URL` env var (not `request.url` — resolves to `0.0.0.0` inside Docker)
 
-**middleware.ts:** Protects all routes except `/api/auth/*`
+**middleware.ts:** Protects all non-auth routes; reads session via `getIronSession(request, response, options)` overload
+
+### Implementation notes (lessons learned):
+- `export const dynamic = "force-dynamic"` required on all API routes (prevent build-time prerender hitting Keycloak)
+- `COOKIE_SECURE=false` in docker-compose — Next.js always sets `NODE_ENV=production` in `next start`
+- `getIronSession` in middleware must use `(request, response, options)` overload, not `(request.cookies, ...)`
+
+---
+
+## Phase 5b — SSR Session Refactor: Split Cookies
+
+Replace the single `session` iron-session cookie with two separate iron-session cookies to better demonstrate the session strategy described in the original plan.
+
+### New cookie strategy:
+- `access_token` cookie: iron-session encrypted, `maxAge = token.expires_in` (expires with the token — browser discards it automatically)
+- `refresh_token` cookie: iron-session encrypted, no `maxAge` — session cookie, cleared on browser close
+- `oidc_state` cookie: temporary iron-session cookie for PKCE handshake state (login → callback), deleted after use
+
+### Data stored per cookie:
+```typescript
+// access_token cookie
+interface AccessTokenData {
+  accessToken: string;
+  idToken: string;
+  expiresAt: number;
+  user: { sub: string; email: string; name: string; roles: string[] };
+}
+
+// refresh_token cookie
+interface RefreshTokenData {
+  refreshToken: string;
+}
+
+// oidc_state cookie (temporary)
+interface OidcStateData {
+  state: string;
+  codeVerifier: string;
+}
+```
+
+### Files to change:
+- `lib/session.ts` — replace `getSession()` + `SessionData` with three typed helpers: `getAccessTokenSession()`, `getRefreshTokenSession()`, `getOidcStateSession()`
+- `app/api/auth/login/route.ts` — write state+verifier to `oidc_state` cookie instead of main session
+- `app/api/auth/callback/route.ts` — read `oidc_state`, write `access_token` + `refresh_token` cookies separately; set `maxAge` on access_token
+- `app/api/auth/logout/route.ts` — destroy both cookies
+- `app/api/auth/refresh/route.ts` — read `refresh_token` cookie, write new `access_token` cookie
+- `middleware.ts` — read `access_token` cookie to check auth + expiry; read `refresh_token` cookie to check if refresh is possible
+- `app/page.tsx`, `app/profile/page.tsx` — read from `access_token` cookie via helper
 
 ---
 
