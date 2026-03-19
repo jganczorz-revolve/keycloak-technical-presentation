@@ -5,10 +5,10 @@
 | Phase | Description | Status |
 |---|---|---|
 | 0 | PLAN.md + MEMORY.md | ✅ Done |
-| 1 | `realms/demo-realm.json` | ⏳ Pending |
-| 2 | `docker-compose.yml` updates | ⏳ Pending |
-| 3 | `express/` app | ⏳ Pending |
-| 4 | `pwa/` app | ⏳ Pending |
+| 1 | `realms/demo-realm.json` | ✅ Done |
+| 2 | `docker-compose.yml` updates | ✅ Done |
+| 3 | `express/` app | ✅ Done |
+| 4 | `pwa/` app | ✅ Done |
 | 5 | `ssr/` app | ⏳ Pending |
 | 6 | `mobile/` app | ⏳ Pending |
 | 7 | OpenTelemetry (all apps) | ⏳ Pending |
