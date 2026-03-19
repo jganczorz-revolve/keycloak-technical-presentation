@@ -51,7 +51,7 @@ services:
       ports:
         - 8080:8080
       healthcheck:
-        test: ["CMD-SHELL", "curl -f http://localhost:8080/health/ready || exit 1"]
+        test: ["CMD-SHELL", "cat /proc/net/tcp6 | grep '00000000000000000000000000000000:1F90 00000000000000000000000000000000:0000' || exit 1"]
         interval: 30s
         timeout: 10s
         retries: 10
@@ -67,30 +67,31 @@ services:
     ports:
       - 16686:16686
       - 4318:4318
-  pwa:
-    build:
-      context: ./pwa
-    ports:
-      - 3000:80
-    depends_on:
-      keycloak:
-        condition: service_healthy
-  ssr:
-    build:
-      context: ./ssr
-    ports:
-      - 3001:3000
-    depends_on:
-      keycloak:
-        condition: service_healthy
-    environment:
-      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
-      KEYCLOAK_PUBLIC_URL: http://localhost:8080
-      KEYCLOAK_REALM: demo
-      KEYCLOAK_CLIENT_ID: ssr-client
-      KEYCLOAK_CLIENT_SECRET: ssr-client-secret
-      SESSION_SECRET: "demo-session-secret-32-chars-long!!"
-      APP_URL: http://localhost:3001
+  # pwa:
+  #   build:
+  #     context: ./pwa
+  #   ports:
+  #     - 3000:80
+  #   depends_on:
+  #     keycloak:
+  #       condition: service_healthy
+  # ssr:
+  #   build:
+  #     context: ./ssr
+  #   ports:
+  #     - 3001:3000
+  #   depends_on:
+  #     keycloak:
+  #       condition: service_healthy
+  #   environment:
+  #     KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+  #     KEYCLOAK_PUBLIC_URL: http://localhost:8080
+  #     KEYCLOAK_REALM: demo
+  #     KEYCLOAK_CLIENT_ID: ssr-client
+  #     KEYCLOAK_CLIENT_SECRET: ssr-client-secret
+  #     SESSION_SECRET: "demo-session-secret-32-chars-long!!"
+  #     APP_URL: http://localhost:3001
+  #     OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
   express:
     build:
       context: ./express
@@ -104,3 +105,4 @@ services:
       KEYCLOAK_REALM: demo
       KEYCLOAK_CLIENT_ID: express-client
       KEYCLOAK_CLIENT_SECRET: express-client-secret
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318

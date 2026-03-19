@@ -134,6 +134,20 @@
             "claim.name": "realm_access.roles",
             "jsonType.label": "String"
           }
+        },
+        {
+          "name": "client roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "userinfo.token.claim": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "resource_access.${client_id}.roles",
+            "jsonType.label": "String"
+          }
         }
       ]
     }
@@ -184,6 +198,14 @@
         }
       ],
       "realmRoles": ["app-user", "app-admin"]
+    },
+    {
+      "username": "service-account-express-client",
+      "enabled": true,
+      "serviceAccountClientId": "express-client",
+      "clientRoles": {
+        "realm-management": ["view-users"]
+      }
     }
   ]
 }
