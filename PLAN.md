@@ -1,0 +1,230 @@
+# Keycloak OAuth2.0 Technical Presentation — Implementation Plan
+
+## Context
+
+A demo repository showcasing different OAuth2.0/OIDC authentication patterns with Keycloak across 4 application types. Serves as material for a technical presentation. Infrastructure (Keycloak 26.5.6, PostgreSQL, MailHog, Jaeger) is already set up.
+
+---
+
+## Repository File Structure
+
+```
+keycloak-technical-presentation/
+├── Dockerfile                         (existing)
+├── docker-compose.yml                 (extend)
+├── realms/
+│   └── demo-realm.json                (Phase 1)
+├── pwa/                               (Phase 4)
+│   ├── Dockerfile
+│   ├── nginx.conf
+│   ├── package.json
+│   ├── vite.config.ts
+│   ├── index.html
+│   └── src/
+│       ├── main.tsx
+│       ├── App.tsx
+│       ├── auth/AuthProvider.tsx
+│       ├── pages/Home.tsx
+│       ├── pages/Profile.tsx
+│       └── telemetry/tracing.ts
+├── ssr/                               (Phase 5)
+│   ├── Dockerfile
+│   ├── package.json
+│   ├── next.config.js
+│   ├── instrumentation.ts
+│   ├── middleware.ts
+│   ├── lib/keycloak.ts
+│   ├── lib/session.ts
+│   ├── pages/index.tsx
+│   ├── pages/profile.tsx
+│   └── pages/api/auth/
+│       ├── login.ts
+│       ├── callback.ts
+│       ├── logout.ts
+│       └── refresh.ts
+├── express/                           (Phase 3)
+│   ├── Dockerfile
+│   ├── package.json
+│   ├── tsconfig.json
+│   └── src/
+│       ├── index.ts
+│       ├── auth/ServiceAccountClient.ts
+│       ├── routes/protected.ts
+│       └── telemetry/tracing.ts
+└── mobile/                            (Phase 6)
+    ├── package.json
+    ├── app.json
+    ├── app/_layout.tsx
+    ├── app/index.tsx
+    ├── app/profile.tsx
+    └── src/auth/useAuth.ts
+```
+
+---
+
+## Phase 1 — Keycloak Realm (`realms/demo-realm.json`)
+
+**Realm:** `demo`, display name: `OAuth2 Demo`
+- Access token lifespan: 300s (demonstrates refresh flow)
+- SMTP: `mailhog:1025` (no auth, no TLS)
+
+**Clients:**
+
+| Client | Type | Flow | Redirect URI |
+|---|---|---|---|
+| `pwa-client` | public | Authorization Code + PKCE (S256) | `http://localhost:3000/*` |
+| `ssr-client` | confidential | Authorization Code | `http://localhost:3001/api/auth/callback` |
+| `mobile-client` | public | Authorization Code + PKCE (S256) | `com.democlient.mobile://callback` |
+| `express-client` | confidential | Client Credentials only | — |
+
+**Test users:**
+- `user@demo.com` / `password` → role `app-user`
+- `admin@demo.com` / `password` → roles `app-user` + `app-admin`
+
+**Roles:** realm roles `app-user`, `app-admin` with mapper embedding them in access token under `realm_access.roles`.
+
+---
+
+## Phase 2 — `docker-compose.yml` Additions
+
+### Keycloak — add healthcheck:
+```yaml
+healthcheck:
+  test: ["CMD-SHELL", "curl -f http://localhost:8080/health/ready || exit 1"]
+  interval: 30s
+  timeout: 10s
+  retries: 10
+  start_period: 90s
+```
+
+### New services:
+
+**nginx (PWA)** — port `3000:80`, build `./pwa`, depends on keycloak
+
+**ssr** — port `3001:3000`, build `./ssr`, depends on keycloak (healthy)
+```yaml
+environment:
+  KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+  KEYCLOAK_PUBLIC_URL: http://localhost:8080
+  KEYCLOAK_REALM: demo
+  KEYCLOAK_CLIENT_ID: ssr-client
+  KEYCLOAK_CLIENT_SECRET: ssr-client-secret
+  SESSION_SECRET: <32+ char string>
+  APP_URL: http://localhost:3001
+```
+
+**express** — port `3002:3000`, build `./express`, depends on keycloak (healthy)
+```yaml
+environment:
+  KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+  KEYCLOAK_REALM: demo
+  KEYCLOAK_CLIENT_ID: express-client
+  KEYCLOAK_CLIENT_SECRET: express-client-secret
+```
+
+### Jaeger — add CORS for PWA browser traces:
+```yaml
+command: ["--collector.otlp.http.cors.allowed-origins=http://localhost:3000"]
+```
+
+---
+
+## Phase 3 — Express (Client Credentials Flow)
+
+**Libraries:** `express` 4.x, `openid-client` 5.x, `typescript` 5.x, `@opentelemetry/sdk-node`, `@opentelemetry/auto-instrumentations-node`
+
+### `ServiceAccountClient.ts` — core demo class:
+- Fetches token via `client_credentials` grant
+- Caches token until expiry, then re-fetches automatically
+- No user context — subject is the Keycloak service account
+
+### Demo route `/protected`:
+- Calls `getAccessToken()`
+- Makes downstream request to Keycloak Admin REST API with `Authorization: Bearer`
+- Returns result — demonstrates real service-to-service use case
+
+**Dockerfile:** `node:20-alpine`, `tsc` → `node dist/index.js`
+
+---
+
+## Phase 4 — PWA (React + react-oidc-context + PKCE)
+
+**Libraries:** `react-oidc-context` 3.x (wraps `oidc-client-ts`), `vite` 5.x
+
+**Auth:** `AuthProvider` with `authority: http://localhost:8080/realms/demo`, `client_id: pwa-client`, PKCE S256 (default in `oidc-client-ts`).
+
+**UI (minimal):** Home (login button) → Profile (token claims: sub, email, roles, expiry)
+
+**Dockerfile:** multi-stage — `node:20-alpine` build → `nginx:alpine` serve
+
+**nginx.conf:** SPA fallback (`try_files $uri /index.html`)
+
+---
+
+## Phase 5 — SSR (Next.js 14 Pages Router + Custom Auth Routes)
+
+**Libraries:** `next` 14.x, `openid-client` 5.x, `iron-session` 8.x
+
+### Session strategy:
+- `access_token` cookie: `maxAge = token.expires_in` (expires with token)
+- `refresh_token` cookie: session cookie (no `maxAge` — cleared on browser close)
+- Both cookies: HTTP-only, sameSite: lax
+
+### Auth routes:
+- `GET /api/auth/login` — generate `state`, redirect to Keycloak
+- `GET /api/auth/callback` — validate `state`, exchange code for tokens, save to cookies
+- `GET /api/auth/logout` — destroy session, redirect to Keycloak `end_session_endpoint`
+- `POST /api/auth/refresh` — refresh access token, update cookies
+
+### Docker networking (critical):
+- Server-side calls: `KEYCLOAK_INTERNAL_URL` (`http://keycloak:8080`)
+- Browser redirect URIs: `KEYCLOAK_PUBLIC_URL` (`http://localhost:8080`)
+- Pass `{ issuer: KEYCLOAK_PUBLIC_URL }` explicitly to `client.callback()` to avoid issuer mismatch
+
+**middleware.ts:** Protects all routes except `/api/auth/*`
+
+---
+
+## Phase 6 — Mobile (Expo + react-native-app-auth + PKCE)
+
+**Libraries:** `expo` ~51.x, `react-native-app-auth` 7.x
+
+- Requires `expo run:android` (NOT Expo Go)
+- Android emulator: `issuer: http://10.0.2.2:8080/realms/demo`
+- Deep link: `com.democlient.mobile://callback`
+- PKCE enabled by default in `react-native-app-auth`
+
+---
+
+## Phase 7 — OpenTelemetry (all apps)
+
+| App | service.name | Libraries |
+|-----|-------------|-----------|
+| pwa | `pwa` | sdk-trace-web, exporter-otlp-http, instrumentation-fetch |
+| ssr | `ssr` | sdk-node, auto-instrumentations-node |
+| express | `express` | sdk-node, auto-instrumentations-node |
+| mobile | `mobile` | sdk-trace-web, exporter-otlp-http |
+
+**Trace propagation demo:** SSR → Express via W3C `traceparent` header = one connected trace in Jaeger.
+
+---
+
+## Key Risks / Mitigations
+
+| Risk | Mitigation |
+|---|---|
+| Keycloak slow startup | `start_period: 90s` + `condition: service_healthy` on dependent services |
+| CORS on Jaeger OTLP (PWA) | `--collector.otlp.http.cors.allowed-origins=http://localhost:3000` |
+| JWT issuer mismatch in SSR | Pass `{ issuer: KEYCLOAK_PUBLIC_URL }` to `client.callback()` explicitly |
+| react-native-app-auth needs native build | Document in `mobile/README.md` |
+
+---
+
+## Verification
+
+1. `docker-compose up` → Keycloak admin (`http://localhost:8080`) → realm `demo` with 4 clients, 2 users
+2. PWA `http://localhost:3000` → login → profile with roles → Jaeger traces under `pwa`
+3. SSR `http://localhost:3001` → login → inspect cookies in DevTools → refresh → logout
+4. Express `http://localhost:3002/protected` → token in response → Jaeger traces under `express`
+5. Mobile emulator → `expo run:android` → login via system browser → callback → profile
+6. Jaeger `http://localhost:16686` → SSR → Express connected trace as single span tree
