@@ -1,1 +1,4 @@
 **/node_modules/
+.claude/settings.local.json
+ssr/.next/
+ssr/tsconfig.tsbuildinfo
