@@ -10,7 +10,7 @@
 | 3 | `express/` app | ✅ Done |
 | 4 | `pwa/` app | ✅ Done |
 | 5 | `ssr/` app | ✅ Done |
-| 5b | `ssr/` session refactor: split cookies | ⏳ Pending |
+| 5b | `ssr/` session refactor: split cookies | ✅ Done |
 | 6 | `mobile/` app | ✅ Done |
 | 7 | OpenTelemetry (all apps) | ⏳ Pending |
 
