@@ -87,11 +87,11 @@
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
       "protocol": "openid-connect",
-      "redirectUris": ["com.democlient.mobile://callback"],
+      "redirectUris": ["com.democlient.mobile://callback", "com.democlient.mobile:///callback"],
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "com.democlient.mobile://callback"
+        "post.logout.redirect.uris": "com.democlient.mobile://callback##com.democlient.mobile:///callback"
       }
     },
     {
@@ -181,7 +181,7 @@
           "temporary": false
         }
       ],
-      "realmRoles": ["app-user"]
+      "realmRoles": ["default-roles-demo", "app-user"]
     },
     {
       "username": "admin@demo.com",
@@ -197,7 +197,7 @@
           "temporary": false
         }
       ],
-      "realmRoles": ["app-user", "app-admin"]
+      "realmRoles": ["default-roles-demo", "app-user", "app-admin"]
     },
     {
       "username": "service-account-express-client",

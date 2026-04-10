@@ -232,14 +232,43 @@ interface OidcStateData {
 
 ---
 
-## Phase 6 — Mobile (Expo + react-native-app-auth + PKCE)
+## Phase 6 — Mobile (Expo + expo-auth-session + PKCE + Offline Token)
 
-**Libraries:** `expo` ~51.x, `react-native-app-auth` 7.x
+**Libraries:** `expo` ~52.x, `expo-auth-session` 6.x, `expo-web-browser`, `expo-secure-store`, `jwt-decode` 4.x
 
-- Requires `expo run:android` (NOT Expo Go)
-- Android emulator: `issuer: http://10.0.2.2:8080/realms/demo`
+- Requires `expo run:android` (NOT Expo Go — custom URI scheme needs native build)
 - Deep link: `com.democlient.mobile://callback`
-- PKCE enabled by default in `react-native-app-auth`
+- PKCE S256 built into `expo-auth-session` (`usePKCE: true`)
+- `android.usesCleartextTraffic: true` in `app.json` (Android 9+ blocks HTTP by default)
+
+**Auth flow:** `useAuthRequest` → `promptAsync()` → Chrome Custom Tab → Keycloak → `exchangeCodeAsync()` with PKCE verifier
+
+**Offline token:**
+- Scope `offline_access` explicitly requested → Keycloak returns long-lived offline refresh token
+- Offline token + access token + id token stored in `expo-secure-store` (Android Keystore)
+- On app launch: restore from SecureStore, check access token expiry, refresh silently if expired
+
+**Android emulator networking (critical):**
+- Emulator cannot reach `localhost` — use `10.0.2.2` instead
+- Keycloak's OIDC discovery returns `localhost`-based URLs → manual `DISCOVERY` object with `10.0.2.2` endpoints (same pattern as SSR's issuer URL rewriting)
+
+**UI:** Home (login button / welcome + profile link + logout) → Profile (decoded JWT claims table: sub, email, name, roles, scope, expiry; collapsible raw token)
+
+**File structure:**
+```
+mobile/
+├── package.json
+├── app.json
+├── tsconfig.json
+├── .gitignore
+├── app/
+│   ├── _layout.tsx     (AuthProvider + Slot)
+│   ├── index.tsx       (Home screen)
+│   └── profile.tsx     (Profile screen — token claims)
+└── src/auth/
+    ├── config.ts       (AUTH_CONFIG, DISCOVERY with 10.0.2.2 endpoints)
+    └── useAuth.tsx     (AuthContext + AuthProvider + useAuth hook)
+```
 
 ---
 
