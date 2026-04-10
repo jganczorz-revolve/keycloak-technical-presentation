@@ -27,8 +27,8 @@ provider.register({
 registerInstrumentations({
   instrumentations: [
     new FetchInstrumentation({
-      // Only propagate trace headers to the OTLP collector, not to Keycloak
-      propagateTraceHeaderCorsUrls: [/localhost:4318/],
+      // Don't create spans for the OTLP export calls themselves
+      ignoreUrls: [/localhost:4318/],
     }),
   ],
 });

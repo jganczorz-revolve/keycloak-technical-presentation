@@ -11,11 +11,24 @@ export default async function Home() {
       {session.user ? (
         <>
           <p>Welcome, {session.user.email}</p>
-          <p><Link href="/profile">View token claims</Link></p>
-          <p><Link href="/api/auth/logout">Log out</Link></p>
+          <p>
+            <Link href="/profile">View token claims</Link>
+          </p>
+          <p>
+            <Link href="/users">Trace propagation demo (SSR → Express)</Link>
+          </p>
+          <p>
+            <Link href="/api/auth/logout" prefetch={false}>
+              Log out
+            </Link>
+          </p>
         </>
       ) : (
-        <p><Link href="/api/auth/login">Log in</Link></p>
+        <p>
+          <Link href="/api/auth/login" prefetch={false}>
+            Log in
+          </Link>
+        </p>
       )}
     </main>
   );

@@ -8,6 +8,8 @@ import React, {
 import * as AuthSession from "expo-auth-session";
 import * as SecureStore from "expo-secure-store";
 import { jwtDecode } from "jwt-decode";
+import { SpanStatusCode } from "@opentelemetry/api";
+import { tracer } from "../telemetry/tracing";
 import { AUTH_CONFIG, DISCOVERY } from "./config";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -143,6 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      const span = tracer.startSpan("auth.refresh");
       try {
         const result = await AuthSession.refreshAsync(
           { clientId: AUTH_CONFIG.clientId, refreshToken: tokenToUse },
@@ -161,7 +164,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           isAuthenticated: user !== null,
           error: null,
         });
-      } catch {
+        span.setStatus({ code: SpanStatusCode.OK });
+      } catch (e) {
+        span.setStatus({ code: SpanStatusCode.ERROR, message: e instanceof Error ? e.message : String(e) });
         await clearStore();
         setState({
           accessToken: null,
@@ -171,6 +176,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           isAuthenticated: false,
           error: "Session expired. Please log in again.",
         });
+      } finally {
+        span.end();
       }
     },
     []
@@ -179,21 +186,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // ── Login ──────────────────────────────────────────────────────────────────
   const login = useCallback(async (): Promise<void> => {
     setState((s) => ({ ...s, error: null }));
+    const span = tracer.startSpan("auth.login");
     try {
       const result = await promptAsync();
 
       if (result.type !== "success") {
         if (result.type === "error") {
+          span.setStatus({ code: SpanStatusCode.ERROR, message: result.error?.message ?? "Login failed" });
           setState((s) => ({
             ...s,
             error: result.error?.message ?? "Login failed",
           }));
+        } else {
+          span.setStatus({ code: SpanStatusCode.OK });
         }
         return;
       }
 
       const { code } = result.params;
       if (!code || !request?.codeVerifier) {
+        span.setStatus({ code: SpanStatusCode.ERROR, message: "Missing authorization code or PKCE verifier" });
         setState((s) => ({ ...s, error: "Missing authorization code or PKCE verifier" }));
         return;
       }
@@ -223,11 +235,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: user !== null,
         error: null,
       });
+      span.setStatus({ code: SpanStatusCode.OK });
     } catch (e) {
+      span.setStatus({ code: SpanStatusCode.ERROR, message: e instanceof Error ? e.message : "Login failed" });
       setState((s) => ({
         ...s,
         error: e instanceof Error ? e.message : "Login failed",
       }));
+    } finally {
+      span.end();
     }
   }, [request, promptAsync]);
 
@@ -235,8 +251,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async (): Promise<void> => {
     const { accessToken: currentAccessToken, refreshToken: currentRefreshToken } = state;
 
-    // Best-effort: kill Keycloak session + revoke offline token in parallel
+    const span = tracer.startSpan("auth.logout");
     try {
+      // Best-effort: kill Keycloak session + revoke offline token in parallel
       await Promise.all([
         // Kill the current Keycloak session via Account REST API
         currentAccessToken
@@ -256,8 +273,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             )
           : Promise.resolve(),
       ]);
+      span.setStatus({ code: SpanStatusCode.OK });
     } catch {
       // Best-effort — still clear local tokens even if server calls fail
+      span.setStatus({ code: SpanStatusCode.OK });
+    } finally {
+      span.end();
     }
 
     await clearStore();

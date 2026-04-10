@@ -63,7 +63,10 @@ services:
       - 8025:8025
   jaeger:
     image: jaegertracing/all-in-one:latest
-    command: ["--collector.otlp.http.cors.allowed-origins=http://localhost:3000"]
+    command: [
+      "--collector.otlp.http.cors.allowed-origins=http://localhost:3000",
+      "--collector.otlp.http.cors.allowed-headers=Content-Type,traceparent,tracestate,baggage"
+    ]
     ports:
       - 16686:16686
       - 4318:4318
@@ -83,6 +86,8 @@ services:
     depends_on:
       keycloak:
         condition: service_healthy
+      express:
+        condition: service_started
     environment:
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
       KEYCLOAK_PUBLIC_URL: http://localhost:8080
@@ -93,6 +98,7 @@ services:
       APP_URL: http://localhost:3001
       COOKIE_SECURE: "false"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      EXPRESS_URL: http://express:3000
   express:
     build:
       context: ./express
