@@ -1,8 +1,8 @@
-import { getSession } from "@/lib/session";
+import { getAccessTokenSession } from "@/lib/session";
 import Link from "next/link";
 
 export default async function Home() {
-  const session = await getSession();
+  const session = await getAccessTokenSession();
 
   return (
     <main>

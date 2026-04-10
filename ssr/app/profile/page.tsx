@@ -1,9 +1,9 @@
-import { getSession } from "@/lib/session";
+import { getAccessTokenSession } from "@/lib/session";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 export default async function Profile() {
-  const session = await getSession();
+  const session = await getAccessTokenSession();
 
   if (!session.user) {
     redirect("/api/auth/login");

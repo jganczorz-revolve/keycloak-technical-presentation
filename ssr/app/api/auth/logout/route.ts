@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
 import { getOidcClient } from "@/lib/keycloak";
-import { getSession } from "@/lib/session";
+import { getAccessTokenSession, getRefreshTokenSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getSession();
-  const idToken = session.idToken;
+  const atSession = await getAccessTokenSession();
+  const idToken = atSession.idToken;
 
-  session.destroy();
+  atSession.destroy();
+
+  const rtSession = await getRefreshTokenSession();
+  rtSession.destroy();
 
   const client = await getOidcClient();
   const endSessionUrl = client.endSessionUrl({

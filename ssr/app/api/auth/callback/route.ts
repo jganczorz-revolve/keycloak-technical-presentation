@@ -1,21 +1,25 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOidcClient } from "@/lib/keycloak";
-import { getSession } from "@/lib/session";
+import {
+  getOidcStateSession,
+  getAccessTokenSession,
+  getRefreshTokenSession,
+  accessTokenCookieOptions,
+} from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   const client = await getOidcClient();
-  const session = await getSession();
 
-  // @ts-expect-error — temporary PKCE fields
-  const savedState: string = session.oidcState;
-  // @ts-expect-error
-  const codeVerifier: string = session.codeVerifier;
+  // Read PKCE state from temporary oidc_state cookie
+  const oidcSession = await getOidcStateSession();
+  const savedState = oidcSession.state;
+  const codeVerifier = oidcSession.codeVerifier;
+  const next = oidcSession.next ?? "/";
 
   const params = client.callbackParams(request.url);
 
-  // Pass ISSUER_URL explicitly — JWT iss is the public URL but we discovered via internal URL
   const tokenSet = await client.callback(
     `${process.env.APP_URL ?? "http://localhost:3001"}/api/auth/callback`,
     params,
@@ -32,25 +36,34 @@ export async function GET(request: NextRequest) {
       (r) => !r.startsWith("default-roles") && r !== "offline_access" && r !== "uma_authorization"
     ) ?? [];
 
-  session.accessToken = tokenSet.access_token!;
-  session.refreshToken = tokenSet.refresh_token!;
-  session.idToken = tokenSet.id_token!;
-  session.expiresAt = tokenSet.expires_at!;
-  session.user = {
+  // Write access_token cookie — expires with the token
+  const atSession = await getAccessTokenSession();
+  atSession.accessToken = tokenSet.access_token!;
+  atSession.idToken = tokenSet.id_token!;
+  atSession.expiresAt = tokenSet.expires_at!;
+  atSession.user = {
     sub: payload["sub"] as string,
     email: payload["email"] as string,
     name: (payload["name"] as string) ?? (payload["preferred_username"] as string),
     roles,
   };
+  atSession.updateConfig({
+    ...accessTokenCookieOptions,
+    cookieOptions: {
+      ...accessTokenCookieOptions.cookieOptions,
+      maxAge: tokenSet.expires_in ?? 300,
+    },
+  });
+  await atSession.save();
 
-  // Clear temporary PKCE fields
-  // @ts-expect-error
-  session.oidcState = undefined;
-  // @ts-expect-error
-  session.codeVerifier = undefined;
+  // Write refresh_token cookie — session cookie (cleared on browser close)
+  const rtSession = await getRefreshTokenSession();
+  rtSession.refreshToken = tokenSet.refresh_token!;
+  await rtSession.save();
 
-  await session.save();
+  // Destroy the temporary oidc_state cookie
+  oidcSession.destroy();
 
   const appUrl = process.env.APP_URL ?? "http://localhost:3001";
-  return NextResponse.redirect(new URL("/", appUrl));
+  return NextResponse.redirect(new URL(next, appUrl));
 }

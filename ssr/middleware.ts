@@ -1,8 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getIronSession } from "iron-session";
-import type { SessionData } from "./lib/session";
-
-const sessionSecret = process.env.SESSION_SECRET ?? "demo-session-secret-32-chars-long!!";
+import type { AccessTokenData, RefreshTokenData } from "./lib/session";
+import { accessTokenCookieOptions, refreshTokenCookieOptions } from "./lib/session";
 
 export async function middleware(request: NextRequest) {
   // Allow auth routes through without session check
@@ -12,23 +11,46 @@ export async function middleware(request: NextRequest) {
 
   const appUrl = process.env.APP_URL ?? "http://localhost:3001";
   const response = NextResponse.next();
-  const session = await getIronSession<SessionData>(request, response, {
-    cookieName: "session",
-    password: sessionSecret,
-  });
 
-  if (!session.accessToken) {
-    return NextResponse.redirect(new URL("/api/auth/login", appUrl));
-  }
+  const atSession = await getIronSession<AccessTokenData>(
+    request,
+    response,
+    accessTokenCookieOptions,
+  );
 
-  // Check token expiry — redirect to refresh if expired
-  if (session.expiresAt && Date.now() / 1000 > session.expiresAt) {
-    if (session.refreshToken) {
+  // No access token — check if refresh is possible
+  if (!atSession.accessToken) {
+    const rtSession = await getIronSession<RefreshTokenData>(
+      request,
+      response,
+      refreshTokenCookieOptions,
+    );
+    if (rtSession.refreshToken) {
       return NextResponse.redirect(
-        new URL(`/api/auth/refresh?next=${encodeURIComponent(request.nextUrl.pathname)}`, appUrl)
+        new URL(`/api/auth/refresh?next=${encodeURIComponent(request.nextUrl.pathname)}`, appUrl),
       );
     }
     return NextResponse.redirect(new URL("/api/auth/login", appUrl));
+  }
+
+  const rtSession = await getIronSession<RefreshTokenData>(
+    request,
+    response,
+    refreshTokenCookieOptions,
+  );
+
+  // No refresh token (session cookie was cleared on browser close) — must re-login
+  if (!rtSession.refreshToken) {
+    return NextResponse.redirect(
+      new URL(`/api/auth/login?next=${encodeURIComponent(request.nextUrl.pathname)}`, appUrl),
+    );
+  }
+
+  // Access token expired — refresh it
+  if (atSession.expiresAt && Date.now() / 1000 > atSession.expiresAt) {
+    return NextResponse.redirect(
+      new URL(`/api/auth/refresh?next=${encodeURIComponent(request.nextUrl.pathname)}`, appUrl),
+    );
   }
 
   return response;
