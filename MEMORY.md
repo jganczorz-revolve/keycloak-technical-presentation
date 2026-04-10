@@ -12,7 +12,7 @@
 | 5 | `ssr/` app | ✅ Done |
 | 5b | `ssr/` session refactor: split cookies | ✅ Done |
 | 6 | `mobile/` app | ✅ Done |
-| 7 | OpenTelemetry (all apps) | ⏳ Pending |
+| 7 | OpenTelemetry (all apps) | ✅ Done |
 
 ## Notes
 
