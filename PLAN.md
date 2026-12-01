@@ -384,6 +384,8 @@ Express validates the **caller's** `Authorization: Bearer` token in two intercha
 
 ## Phase 14 — Authorization Services (`authorization-services/`, realm `authz`)
 
+**Status: ✅ completed.** Merged to `main` via PR #5 on 2026-12-01.
+
 Keycloak decides *what* a user may do; the API only asks.
 
 - **Realm `authz`** (`realms/authz-realm.json`, own realm, stock `browser` flow, `revolve` login theme). Realm roles `viewer`, `editor`, `support`, `administrator`; users `viewer@`, `editor@`, `support@`, `admin@demo.com` / `password`.
