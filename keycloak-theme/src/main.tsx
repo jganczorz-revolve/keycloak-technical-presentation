@@ -4,13 +4,15 @@ import { KcPage } from "./kc.gen";
 
 // `npm run dev` has no Keycloak behind it: render a mocked login page instead.
 // Choose the page with a query string, e.g. http://localhost:5173/?page=register.ftl
+// Add `&aia=1` to render it as an Application Initiated Action (adds the Cancel buttons).
 async function main() {
   if (import.meta.env.DEV && !window.kcContext) {
     const { getKcContextMock } = await import("./login/mocks");
-    const pageId = new URLSearchParams(window.location.search).get("page") ?? "login.ftl";
+    const params = new URLSearchParams(window.location.search);
+    const pageId = params.get("page") ?? "login.ftl";
     window.kcContext = getKcContextMock({
       pageId: pageId as Parameters<typeof getKcContextMock>[0]["pageId"],
-      overrides: {},
+      overrides: params.get("aia") === "1" ? { isAppInitiatedAction: true } : {},
     });
   }
 

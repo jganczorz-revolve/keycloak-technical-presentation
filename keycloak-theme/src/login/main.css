@@ -33,6 +33,28 @@
   background-size: cover;
 }
 
+/* Readable base size: the default login CSS uses 12px body text, which looks
+   tiny next to Poppins headings and 16px inputs */
+.login-pf body,
+.login-pf #kc-content-wrapper,
+.login-pf .pf-c-form__label,
+.login-pf .pf-c-form__label-text,
+.login-pf #kc-form-options,
+.login-pf .login-pf-settings,
+.login-pf .kc-feedback-text,
+.login-pf .instruction {
+  font-size: 14px;
+}
+
+.login-pf .pf-c-form__label-text {
+  font-weight: 500;
+  color: var(--rv-text);
+}
+
+.login-pf .pf-c-form__helper-text {
+  font-size: 13px;
+}
+
 .login-pf h1,
 .login-pf h2,
 .login-pf h3,
@@ -113,8 +135,22 @@
   border-bottom-right-radius: 0;
 }
 
+/* Password visibility toggle: same border as the input instead of PF's underline */
 .login-pf .pf-c-input-group .pf-c-button.pf-m-control {
+  border: 1px solid #cfcfcf;
+  border-left: 0;
   border-radius: 0 8px 8px 0;
+  background: #fff;
+  color: var(--rv-muted);
+  min-width: 44px;
+}
+
+.login-pf .pf-c-input-group .pf-c-button.pf-m-control::after {
+  border: 0;
+}
+
+.login-pf .pf-c-input-group .pf-c-button.pf-m-control:hover {
+  color: var(--rv-primary);
 }
 
 /* ── Buttons ───────────────────────────────────────────────────────────── */
@@ -139,6 +175,84 @@
   background: #fff;
 }
 
+/*
+ * Button groups. Pages put their action buttons in different containers
+ * (#kc-form-buttons, .form-actions, plain forms), so spacing and sizing are
+ * set on the buttons themselves:
+ *  - primary and secondary large buttons share one height and padding
+ *  - inline buttons get a consistent gap, also when they wrap on small screens
+ *  - stacked full-width buttons get vertical spacing
+ */
+.login-pf .pf-c-button.btn-lg {
+  min-height: 44px;
+  padding: 10px 24px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  border-radius: 8px;
+}
+
+.login-pf .pf-c-button.btn-lg:not(.pf-m-block) {
+  margin: 8px 12px 0 0;
+}
+
+.login-pf .pf-c-button.btn-lg.pf-m-block + .pf-c-button.btn-lg.pf-m-block,
+.login-pf .pf-c-button.btn-default.pf-m-block {
+  margin-top: 12px;
+}
+
+.login-pf .pf-c-button.pf-m-primary:disabled,
+.login-pf .pf-c-button.pf-m-primary[disabled] {
+  background-color: #a9c3fa;
+  color: #fff;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+/* ── Checkboxes: keep a gap between the box and its label ──────────────── */
+.login-pf .pf-c-check__input,
+.login-pf label:not(.checkbox label) > input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0 8px 0 0;
+  vertical-align: -3px;
+  accent-color: var(--rv-primary);
+}
+
+.login-pf .pf-c-check__input + label {
+  display: inline;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+/* Bootstrap-style `.checkbox` (Remember me, Sign out from other devices):
+   the box is absolutely positioned inside the label's left padding */
+.login-pf .checkbox label {
+  padding-left: 24px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.login-pf .checkbox input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0 -24px;
+  accent-color: var(--rv-primary);
+}
+
+/* ── Codes: monospace so 1/I, 0/O are distinguishable (Poppins draws them alike) */
+.login-pf .kc-recovery-codes-list,
+.login-pf #kc-totp-secret-key,
+.login-pf #recoveryCodeInput,
+.login-pf #otp {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", "Liberation Mono", monospace;
+  letter-spacing: 0.04em;
+}
+
+.login-pf .kc-recovery-codes-list {
+  font-size: 14px;
+}
+
 /* ── Links ─────────────────────────────────────────────────────────────── */
 .login-pf a {
   color: var(--rv-primary);
@@ -151,6 +265,13 @@
 /* ── Alerts ────────────────────────────────────────────────────────────── */
 .login-pf .pf-c-alert {
   border-radius: 8px;
+}
+
+/* the default alert title (12px) is smaller than its 14px description */
+.login-pf .pf-c-alert__title,
+.login-pf .pf-c-alert__description {
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .login-pf .pf-c-alert.pf-m-info {
@@ -193,7 +314,7 @@
   .login-pf .card-pf {
     box-shadow: none;
     border-radius: 0;
-    padding: 0 16px;
+    padding: 0 16px 24px;
   }
 
   .login-pf #kc-info {
