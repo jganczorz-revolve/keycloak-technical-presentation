@@ -16,7 +16,7 @@
 | 8 | `keycloak-theme/` Keycloakify theme (login, account, email) | ✅ Done |
 | 9 | PWA + SSR links to account console | ✅ Done |
 | 10 | Mobile Profile + Security screens (Account REST API, AIA) | ✅ Done |
-| 11 | `keycloak-extension/` sorted user list (`users-sorted` admin endpoint) | 🔄 Implemented, awaiting user verification |
+| 11 | `keycloak-extension/` sorted user list (`users-sorted` admin endpoint) | ✅ Done |
 
 ## Notes
 
@@ -46,4 +46,4 @@
 - Keycloak extension (Phase 11): `AdminRealmResourceProvider` id `users-sorted` → `/admin/realms/{realm}/users-sorted` (+ `/count`). Delegates to Keycloak's `UsersResource` for filters/permissions/representation, sorts in memory (brief reps, full only for `attributes.*`), re-fetches the page via `search=id:…` when the shape differs. Cap `maxSortWindow` (default 10 000) → `400`. Collation = realm default locale if i18n on, else `Locale.ROOT` (which puts `Ł` after `Z`). Deps: Keycloak 26.5.6 + `resteasy-reactive-common` 3.27.2 (for `@NoCache`), all `provided`. Built in Docker `extension-builder` stage; no local Maven
 - User profile: realm JSON declares the user profile via `components` → `org.keycloak.userprofile.UserProfileProvider` (`kc.user.profile.config` JSON string). Custom attribute `institution` (multi-valued, view/edit admin+user). Unmanaged attributes stay disabled, so any new attribute must be declared there. `q` filter values with spaces need double quotes (`q=institution:"Institution A"`); unquoted silently matches nothing
 - Mobile `profile.tsx` keeps every attribute as `string[]` in form state; `multivalued` attributes render one input per value with remove (−) and "+ Add …", and save sends all non-blank values (writing only `[0]` used to delete the rest)
-- Feature work happens on branch `feature/keycloak-self-service` (not committed directly to main)
+- Feature work happens on a feature branch, not directly on main. Phases 8–11 and the `institution` attribute were developed on `feature/keycloak-self-service` and merged to main via PR #1 on 2026-12-01
