@@ -104,7 +104,8 @@ Confidential client `express-client`, no user context — the subject is Keycloa
 | Route | Description |
 |-------|-------------|
 | `GET /protected` | Returns the decoded access token |
-| `GET /protected/users` | Calls Keycloak Admin REST API to list realm users |
+| `GET /protected/users` | Lists realm users via the [`users-sorted`](#keycloak-extension-sorted-user-list) extension. Forwards every built-in filter plus `sort` (e.g. `?sort=-createdTimestamp&briefRepresentation=true`) |
+| `GET /protected/users/count` | Number of users matching the same filters |
 
 ### Mobile — Authorization Code + PKCE + offline tokens
 
@@ -239,6 +240,27 @@ npm run dev    # mocked login page at http://localhost:5173/?page=login.ftl (try
 
 ---
 
+## Keycloak Extension: Sorted User List
+
+The built-in `GET /admin/realms/{realm}/users` filters and pages but always orders by username. [`keycloak-extension/`](keycloak-extension/) is a Java provider (`AdminRealmResourceProvider` SPI) that adds a sortable twin:
+
+```
+GET /admin/realms/{realm}/users-sorted?sort=lastName,-createdTimestamp&first=0&max=20
+GET /admin/realms/{realm}/users-sorted/count?search=demo
+```
+
+- **Everything else is unchanged.** The endpoint wraps Keycloak's own `UsersResource`, so `search` (`foo*`, `*foo*`, `"foo"`, `id:`), `firstName`, `lastName`, `email`, `username`, `exact`, `emailVerified`, `enabled`, `idpAlias`, `idpUserId`, `q`, `briefRepresentation`, `first`, `max`, the response shape and all permission checks are exactly those of `/users`. The same token works: `query-users` / `view-users` on `realm-management`.
+- **`sort`**: comma-separated, `-` prefix for descending, repeatable. Keys: `username`, `email`, `firstName`, `lastName`, `createdTimestamp`, `enabled`, `emailVerified`, `attributes.<name>`. Unknown keys return `400`. Text is case-insensitive and follows the realm's default locale when internationalization is on (language-neutral otherwise). Missing values sort last; `username` breaks ties so pages are stable. No `sort` = plain pass-through to `/users`.
+- **How it sorts:** it loads every match as brief representations (full ones only for `attributes.*` keys), sorts in memory, cuts the page, and re-reads that page in the requested shape. This keeps Keycloak's search semantics, user federation and caching intact, at the cost of memory, so a request matching more than `maxSortWindow` users (default 10 000) gets a `400` asking for narrower filters. Change the cap with `KC_SPI_ADMIN_REALM_RESTAPI_EXTENSION__USERS_SORTED__MAX_SORT_WINDOW`.
+- **Build:** the `extension-builder` stage in the root `Dockerfile` runs `mvn package` (with the unit tests) and copies `keycloak-extension.jar` into `/opt/keycloak/providers/`. Keycloak logs a warning at build time because this SPI is internal and may change between versions; `keycloak.version` in `pom.xml` must match the image.
+
+```bash
+cd keycloak-extension
+docker run --rm -v "$PWD":/ext -w /ext maven:3.9-eclipse-temurin-21 mvn -B package   # build + unit tests without a local Maven
+```
+
+---
+
 ## OpenTelemetry
 
 | Service | `service.name` | SDK | Notes |
@@ -273,7 +295,7 @@ Roles `app-user` and `app-admin` are realm roles mapped into the access token un
 ```
 .
 ├── docker-compose.yml
-├── Dockerfile                          # Theme build (Keycloakify) + Keycloak 26.5.6 multi-stage build
+├── Dockerfile                          # Theme (Keycloakify) + extension (Maven) builds + Keycloak 26.5.6 multi-stage build
 ├── realms/demo-realm.json              # Auto-imported realm: 4 clients, 2 users, roles, revolve theme
 ├── keycloak-theme/
 │   ├── vite.config.ts                  # keycloakify plugin: themeName "revolve", Single-Page account
@@ -281,6 +303,12 @@ Roles `app-user` and `app-admin` are realm roles mapped into the access token un
 │   ├── src/login/main.css              # Login theme CSS
 │   ├── src/account/main.css            # Account Console CSS (PatternFly 5 tokens)
 │   └── src/email/html/template.ftl     # Branded email layout
+├── keycloak-extension/
+│   ├── pom.xml                         # Provided-scope Keycloak 26.5.6 deps, JUnit 5
+│   └── src/main/java/demo/keycloak/sortedusers/
+│       ├── SortedUsersResourceProviderFactory.java  # id "users-sorted", maxSortWindow config
+│       ├── SortedUsersResource.java    # Delegates to UsersResource, sorts + pages
+│       └── UserSort.java               # sort parameter parsing + comparator
 ├── pwa/
 │   ├── src/auth/AuthProvider.tsx       # react-oidc-context setup
 │   └── src/telemetry/tracing.ts        # Browser OTel + fetch instrumentation

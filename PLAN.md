@@ -51,13 +51,24 @@ keycloak-technical-presentation/
 │       ├── auth/ServiceAccountClient.ts
 │       ├── routes/protected.ts
 │       └── telemetry/tracing.ts
-└── mobile/                            (Phase 6)
-    ├── package.json
-    ├── app.json
-    ├── app/_layout.tsx
-    ├── app/index.tsx
-    ├── app/profile.tsx
-    └── src/auth/useAuth.ts
+├── mobile/                            (Phase 6)
+│   ├── package.json
+│   ├── app.json
+│   ├── app/_layout.tsx
+│   ├── app/index.tsx
+│   ├── app/profile.tsx
+│   └── src/auth/useAuth.ts
+└── keycloak-extension/                (Phase 11)
+    ├── pom.xml
+    └── src/
+        ├── main/java/demo/keycloak/sortedusers/
+        │   ├── SortedUsersResourceProviderFactory.java
+        │   ├── SortedUsersResourceProvider.java
+        │   ├── SortedUsersResource.java
+        │   └── UserSort.java
+        ├── main/resources/META-INF/services/
+        │   └── org.keycloak.services.resources.admin.ext.AdminRealmResourceProviderFactory
+        └── test/java/demo/keycloak/sortedusers/UserSortTest.java
 ```
 
 ---
@@ -311,6 +322,29 @@ A "Manage account" link to `{issuer}/account/?referrer=<clientId>&referrer_uri=<
 - Root layout is a header-less `Stack` so the `/callback` deep link pops back to the screen that started the AIA.
 - Screens: `profile.tsx` (a dynamic form from `userProfileMetadata`), `security.tsx` (account actions + authenticators from `/account/credentials`: set up / update / remove via `delete_credential:<id>`), and `claims.tsx` (the old token claims screen).
 
+## Phase 11 — Keycloak Extension: Sorted User List (`keycloak-extension/`)
+
+The built-in `GET /admin/realms/{realm}/users` filters and pages, but always orders by username. A Java provider adds a sortable twin of that endpoint.
+
+- **SPI:** `AdminRealmResourceProvider` (SPI `admin-realm-restapi-extension`), provider id `users-sorted`, so the endpoint is mounted at `/admin/realms/{realm}/users-sorted` and gets Keycloak's admin auth (`AdminPermissionEvaluator`) for free. The SPI is marked internal, so Keycloak logs a warning at build time.
+- **Delegation, not reimplementation:** the resource wraps Keycloak's own `UsersResource`. Every built-in query parameter (`search` incl. `*`/`"…"`/`id:`, `firstName`, `lastName`, `email`, `username`, `exact`, `emailVerified`, `enabled`, `idpAlias`, `idpUserId`, `q`, `briefRepresentation`, `first`, `max`) and all permission checks (`requireQuery`, `canView`, fine-grained admin permissions, user profile attribute visibility) behave exactly as on `/users`.
+- **New parameter `sort`:** comma-separated keys, `-` prefix = descending, repeatable (`sort=lastName,-createdTimestamp`). Keys: `username`, `email`, `firstName`, `lastName`, `createdTimestamp`, `enabled`, `emailVerified`, `attributes.<name>`. Unknown key → `400`.
+  - Strings compare with a `Collator` at secondary strength (case-insensitive) in the realm's default locale when internationalization is on, else `Locale.ROOT`. Language matters: with `pl`, `Łukasz` sorts after `Lena`; the language-neutral rules put `Ł` after `Z`.
+  - Missing values (no email, no attribute) always sort last, in both directions.
+  - Implicit tiebreaker `username` then `id`, so pages are stable.
+- **Algorithm (in-memory sort over Keycloak's own search):**
+  1. No `sort` → pass straight through to `UsersResource.getUsers` (identical to `/users`).
+  2. Otherwise fetch every match (`first=0`, `max=window+1`) as **brief** representations (cheap), or full ones when a key is `attributes.*`.
+  3. More than `maxSortWindow` matches → `400` asking to narrow the filters (no silently partial sort).
+  4. Sort, apply `first`/`max` (same defaults as Keycloak: offset 0, max 100, negative max = unlimited).
+  5. If the representation used for sorting differs from the requested one, re-fetch just the page with Keycloak's `search=id:<ids>` path and restore the sorted order.
+- **Why not SQL `ORDER BY`:** that means querying `UserEntity` (internal JPA model) and re-implementing search semantics, and it would skip user federation (LDAP) and the user cache. Delegation stays correct across upgrades; the window cap bounds memory.
+- **Config:** `maxSortWindow` (default `10000`) → `KC_SPI_ADMIN_REALM_RESTAPI_EXTENSION__USERS_SORTED__MAX_SORT_WINDOW`.
+- **Also:** `GET …/users-sorted/count` delegates to `UsersResource.getUsersCount` so clients can page using one base path.
+- **Build:** `extension-builder` stage (`maven:3.9-eclipse-temurin-21`, runs unit tests) → `/opt/keycloak/providers/keycloak-extension.jar` before `kc.sh build`.
+- **Express:** `/protected/users` forwards the whitelisted query params (incl. `sort`) to `users-sorted`; `/protected/users/count` → `users-sorted/count`. The service account's `view-users` role is enough.
+- **Tests:** JUnit 5 for `UserSort` (parsing, direction, nulls last, collation, tiebreak); manual curl checks against the running Keycloak.
+
 ---
 
 ## Key Risks / Mitigations
@@ -332,3 +366,4 @@ A "Manage account" link to `{issuer}/account/?referrer=<clientId>&referrer_uri=<
 4. Express `http://localhost:3002/protected` → token in response → Jaeger traces under `express`
 5. Mobile emulator → `expo run:android` → login via system browser → callback → profile
 6. Jaeger `http://localhost:16686` → SSR → Express connected trace as single span tree
+7. Express `http://localhost:3002/protected/users?sort=-createdTimestamp&briefRepresentation=true` → users newest first; `?sort=bogus` → `400`
