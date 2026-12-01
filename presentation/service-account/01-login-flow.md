@@ -11,14 +11,14 @@ sequenceDiagram
   participant C as Caller
   participant E as Express (:3002)
   participant K as Keycloak (keycloak:8080)
-  C->>E: GET /protected
+  C->>E: GET /protected/users
   alt no cached token or expired
     E->>K: POST /token grant_type=client_credentials (client_id + client_secret)
     K-->>E: access_token (5 min, no refresh token)
   end
-  E->>K: POST /token/introspect (proves the token is active)
-  K-->>E: { active: true, … }
-  E-->>C: claims + introspection
+  E->>K: GET /admin/realms/demo/users-sorted<br/>Authorization: Bearer <service account token>
+  K-->>E: users JSON
+  E-->>C: users JSON
 ```
 
 [`express/src/auth/ServiceAccountClient.ts`](../../express/src/auth/ServiceAccountClient.ts):
@@ -34,11 +34,18 @@ async getAccessToken(): Promise<string> {
 
 ## Walkthrough
 
-**1. `GET /protected`.** The token's subject is the service account. `aud: realm-management` and `resource_access.realm-management.roles` come from the service-account roles assigned in the admin console.
+**1. The service-account token.** The same grant from the command line, with the token sent to Express's `/protected/jwks`, which verifies it and shows its claims:
 
-![GET /protected](img/01-protected-token.png)
+```bash
+curl -s -d grant_type=client_credentials -d client_id=express-client -d client_secret=express-client-secret \
+  http://localhost:8080/realms/demo/protocol/openid-connect/token
+```
 
-> The `iss` is `http://keycloak:8080/realms/demo` because Express reaches Keycloak over the Docker network. Tokens are only ever consumed inside that network, so the issuer stays consistent.
+The subject is the service-account user (`azp: express-client`). `aud: realm-management` and `resource_access.realm-management.roles` come from the service-account roles assigned in the admin console.
+
+![Service-account token, verified by GET /protected/jwks](img/01-protected-token.png)
+
+> The `iss` depends on the URL the token was requested from: `http://localhost:8080/realms/demo` for this curl call, `http://keycloak:8080/realms/demo` for the token Express gets itself over the Docker network. Express only sends its own token back to Keycloak (same network, same issuer). Tokens it *receives* are expected to carry the public issuer; see [token validation](04-token-validation.md).
 
 **2. The client in the admin console.** Only *Client authentication* + *Service accounts roles* are enabled. Standard flow (browser redirects) is off.
 
@@ -48,4 +55,4 @@ async getAccessToken(): Promise<string> {
 
 ![Service account roles](img/03-admin-service-account-roles.png)
 
-Next: [account management (via the Admin API)](02-account-management.md) · [token storage](03-token-storage.md)
+Next: [account management (via the Admin API)](02-account-management.md) · [token storage](03-token-storage.md) · [validating callers' tokens: introspection vs JWKS](04-token-validation.md)

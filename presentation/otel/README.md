@@ -41,8 +41,12 @@ sequenceDiagram
 **Keycloak's own view of a token request** (`POST /realms/{realm}/protocol/{protocol}/token`), with internal spans for client authentication, session and DB work. Handy for showing where the login time goes.
 ![Keycloak token trace](img/04-trace-keycloak-token.png)
 
-**Express `GET /protected`:** client-credentials grant + token introspection, both visible as Keycloak child spans.
+**Express `GET /protected`:** validates the caller's token by introspection, so every request carries a Keycloak `POST …/token/introspect` child span (client auth, session and DB lookups).
 ![Express protected trace](img/05-trace-express-protected.png)
+
+**Express `GET /protected/jwks`:** validates the same token locally. Only the first request fetches Keycloak's keys (`GET …/certs`); later requests have no Keycloak span at all. Compared in [introspection vs JWKS](../service-account/04-token-validation.md).
+![Express JWKS trace, first request](img/08-trace-express-jwks-cold.png)
+![Express JWKS trace, later requests](img/09-trace-express-jwks-warm.png)
 
 **PWA browser span:** the SPA's `fetch` calls (e.g. the PKCE token request) are traced in the browser and exported directly to Jaeger.
 ![PWA trace](img/03-trace-pwa-token.png)

@@ -19,7 +19,7 @@ stateDiagram-v2
   Valid --> NoToken: process restart
 ```
 
-In Jaeger, the first `GET /protected` after startup includes a `POST …/token` (the grant) and the introspection call. Later requests inside the 5-minute window go straight to Keycloak's admin or introspection endpoints with no grant. That's the cache at work (see [OTel](../otel/README.md), *GET /protected* trace).
+In Jaeger, the first `GET /protected/users` after startup includes a `POST …/token` (the grant) before the Admin API call. Later requests inside the 5-minute window go straight to the admin endpoint with no grant. That's the cache at work (see [OTel](../otel/README.md)).
 
 **Compared with the user-facing clients:**
 
@@ -29,3 +29,5 @@ In Jaeger, the first `GET /protected` after startup includes a `POST …/token` 
 | [Private (SSR)](../private-client/03-token-storage.md) | sealed HttpOnly cookies | refresh token cookie + Keycloak SSO cookie |
 | [Mobile](../mobile/03-token-storage.md) | refresh token in Keychain / Keystore | offline token, or SSO session in the system browser |
 | Service account | process memory | nothing. It's not a login, just a credential exchange |
+
+Next: [validating callers' tokens: introspection vs JWKS](04-token-validation.md)

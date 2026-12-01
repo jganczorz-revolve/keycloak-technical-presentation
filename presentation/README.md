@@ -29,6 +29,10 @@ flowchart LR
 | **Mobile**: Expo (iOS + Android) | [login](mobile/01-login-flow.md) | [native Profile + Security (REST API + AIA)](mobile/02-account-management.md) | [Keychain / Keystore, offline vs SSO](mobile/03-token-storage.md) |
 | **Service account**: Express | [client credentials](service-account/01-login-flow.md) | [managing users via the Admin API](service-account/02-account-management.md) | [in-memory, no SSO](service-account/03-token-storage.md) |
 
+## Protecting an API: validating access tokens
+
+Express is also a resource server and validates callers' tokens in two ways: **introspection** (ask Keycloak on every request) vs **JWKS** (verify the signature locally). The page compares latency, Keycloak load, revocation and failure modes, with a live logout demo: [introspection vs JWKS](service-account/04-token-validation.md).
+
 ## Keycloak management
 
 1. [Configuration: Docker image, realm import, admin console tour](keycloak/01-configuration.md)

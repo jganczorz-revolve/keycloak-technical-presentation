@@ -5,7 +5,12 @@ const DIR = "otel";
 
 interface Trace {
   traceID: string;
-  spans: { operationName: string; startTime: number; references?: { refType: string }[] }[];
+  spans: {
+    operationName: string;
+    startTime: number;
+    references?: { refType: string }[];
+    tags?: { key: string; value: unknown }[];
+  }[];
   processes: Record<string, { serviceName: string }>;
 }
 
@@ -53,8 +58,16 @@ export async function jaeger(browser: Browser) {
     await pick("pwa", (t) => rootOp(t).includes("POST")), "03-trace-pwa-token");
   found.keycloakToken = await openTrace(page,
     await pick("keycloak", (t) => rootOp(t).includes("/token")), "04-trace-keycloak-token");
-  found.expressClientCredentials = await openTrace(page,
-    await pick("express", (t) => rootOp(t) === "GET /protected"), "05-trace-express-protected");
+  // GET /protected = introspection only (the grant span would mean the old self-introspection demo).
+  const failed = (t: Trace) => t.spans.some((s) => s.tags?.some((g) => g.key === "error" && g.value === true));
+  const grant = (t: Trace) => t.spans.some((s) => s.operationName === "POST /realms/{realm}/protocol/{protocol}/token");
+  found.expressIntrospection = await openTrace(page,
+    await pick("express", (t) => rootOp(t) === "GET /protected" && !grant(t) && !failed(t)), "05-trace-express-protected");
+  // GET /protected/jwks: the first call fetches the JWKS (Keycloak span), later ones stay in Express.
+  found.expressJwksCold = await openTrace(page,
+    await pick("express", (t) => rootOp(t) === "GET /protected/jwks" && services(t).has("keycloak")), "08-trace-express-jwks-cold");
+  found.expressJwksWarm = await openTrace(page,
+    await pick("express", (t) => rootOp(t) === "GET /protected/jwks" && !services(t).has("keycloak")), "09-trace-express-jwks-warm");
   found.mobileAction = await openTrace(page,
     await pick("mobile", (t) => rootOp(t) === "auth.action"), "06-trace-mobile-auth-action");
 

@@ -109,6 +109,7 @@ services:
         condition: service_healthy
     environment:
       KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_PUBLIC_URL: http://localhost:8080
       KEYCLOAK_REALM: demo
       KEYCLOAK_CLIENT_ID: express-client
       KEYCLOAK_CLIENT_SECRET: express-client-secret
