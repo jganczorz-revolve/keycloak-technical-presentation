@@ -1,0 +1,314 @@
+{
+  "realm": "authz",
+  "displayName": "Authorization Services Demo",
+  "enabled": true,
+  "loginTheme": "revolve",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      {
+        "name": "viewer",
+        "description": "Reads user data",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "editor",
+        "description": "Reads and edits user data",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "support",
+        "description": "Helps users; can look at (not change) admin settings",
+        "composite": false,
+        "clientRole": false
+      },
+      {
+        "name": "administrator",
+        "description": "Runs the system; no access to user data",
+        "composite": false,
+        "clientRole": false
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "authz-client",
+      "name": "Authorization demo SPA",
+      "description": "Public client for the authorization-services React SPA: Authorization Code + PKCE",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:3003/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3003"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3003/*"
+      }
+    },
+    {
+      "clientId": "authz-api",
+      "name": "Authorization demo API (resource server)",
+      "description": "Resource server for authorization-services/server. Holds resources, scopes, policies and permissions",
+      "enabled": true,
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "authz-api-secret",
+      "protocol": "openid-connect",
+      "redirectUris": [],
+      "webOrigins": [],
+      "authorizationSettings": {
+        "allowRemoteResourceManagement": false,
+        "policyEnforcementMode": "ENFORCING",
+        "decisionStrategy": "UNANIMOUS",
+        "scopes": [
+          {
+            "name": "read",
+            "displayName": "Read"
+          },
+          {
+            "name": "write",
+            "displayName": "Write"
+          }
+        ],
+        "resources": [
+          {
+            "name": "user",
+            "displayName": "User API",
+            "type": "urn:authz-api:resources:api",
+            "uris": [
+              "/api/user/*"
+            ],
+            "ownerManagedAccess": false,
+            "scopes": [
+              {
+                "name": "read"
+              },
+              {
+                "name": "write"
+              }
+            ]
+          },
+          {
+            "name": "admin",
+            "displayName": "Admin API",
+            "type": "urn:authz-api:resources:api",
+            "uris": [
+              "/api/admin/*"
+            ],
+            "ownerManagedAccess": false,
+            "scopes": [
+              {
+                "name": "read"
+              },
+              {
+                "name": "write"
+              }
+            ]
+          }
+        ],
+        "policies": [
+          {
+            "name": "Viewer",
+            "description": "Granted when the user has the realm role viewer",
+            "type": "role",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "fetchRoles": "false",
+              "roles": "[{\"id\": \"viewer\", \"required\": false}]"
+            }
+          },
+          {
+            "name": "Editor",
+            "description": "Granted when the user has the realm role editor",
+            "type": "role",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "fetchRoles": "false",
+              "roles": "[{\"id\": \"editor\", \"required\": false}]"
+            }
+          },
+          {
+            "name": "Support",
+            "description": "Granted when the user has the realm role support",
+            "type": "role",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "fetchRoles": "false",
+              "roles": "[{\"id\": \"support\", \"required\": false}]"
+            }
+          },
+          {
+            "name": "Administrator",
+            "description": "Granted when the user has the realm role administrator",
+            "type": "role",
+            "logic": "POSITIVE",
+            "decisionStrategy": "UNANIMOUS",
+            "config": {
+              "fetchRoles": "false",
+              "roles": "[{\"id\": \"administrator\", \"required\": false}]"
+            }
+          },
+          {
+            "name": "user:read",
+            "description": "user#read",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "AFFIRMATIVE",
+            "config": {
+              "resources": "[\"user\"]",
+              "scopes": "[\"read\"]",
+              "applyPolicies": "[\"Viewer\", \"Editor\", \"Support\"]"
+            }
+          },
+          {
+            "name": "user:write",
+            "description": "user#write",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "AFFIRMATIVE",
+            "config": {
+              "resources": "[\"user\"]",
+              "scopes": "[\"write\"]",
+              "applyPolicies": "[\"Editor\", \"Support\"]"
+            }
+          },
+          {
+            "name": "admin:read",
+            "description": "admin#read",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "AFFIRMATIVE",
+            "config": {
+              "resources": "[\"admin\"]",
+              "scopes": "[\"read\"]",
+              "applyPolicies": "[\"Support\", \"Administrator\"]"
+            }
+          },
+          {
+            "name": "admin:write",
+            "description": "admin#write",
+            "type": "scope",
+            "logic": "POSITIVE",
+            "decisionStrategy": "AFFIRMATIVE",
+            "config": {
+              "resources": "[\"admin\"]",
+              "scopes": "[\"write\"]",
+              "applyPolicies": "[\"Administrator\"]"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "viewer@demo.com",
+      "email": "viewer@demo.com",
+      "firstName": "Vera",
+      "lastName": "Viewer",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-authz",
+        "viewer"
+      ]
+    },
+    {
+      "username": "editor@demo.com",
+      "email": "editor@demo.com",
+      "firstName": "Eddie",
+      "lastName": "Editor",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-authz",
+        "editor"
+      ]
+    },
+    {
+      "username": "support@demo.com",
+      "email": "support@demo.com",
+      "firstName": "Sam",
+      "lastName": "Support",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-authz",
+        "support"
+      ]
+    },
+    {
+      "username": "admin@demo.com",
+      "email": "admin@demo.com",
+      "firstName": "Ada",
+      "lastName": "Admin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-authz",
+        "administrator"
+      ]
+    },
+    {
+      "username": "service-account-authz-api",
+      "enabled": true,
+      "serviceAccountClientId": "authz-api",
+      "realmRoles": [
+        "default-roles-authz"
+      ]
+    }
+  ]
+}

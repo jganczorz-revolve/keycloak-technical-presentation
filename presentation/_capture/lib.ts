@@ -16,6 +16,9 @@ export const URLS = {
   mailhog: "http://localhost:8025",
   jaeger: "http://localhost:16686",
   themePreview: "http://localhost:5173",
+  authz: "http://localhost:3003",
+  authzApi: "http://localhost:3004",
+  authzRealm: "http://localhost:8080/realms/authz",
 };
 
 // Test identities from realms/demo-realm.json and docker-compose.yml (local demo stack only).
@@ -25,6 +28,13 @@ export const USERS = {
   // Registered by the "flows" section; carries OTP, WebAuthn, passkey and recovery codes.
   flows: { username: "flows@demo.com", password: "Flows-demo-1", firstName: "Flow", lastName: "Tester" },
   kcAdmin: { username: "admin", password: "admin" },
+  // realms/authz-realm.json: one realm role each, mapped to permissions by Keycloak policies.
+  authz: {
+    viewer: { username: "viewer@demo.com", password: "password" },
+    editor: { username: "editor@demo.com", password: "password" },
+    support: { username: "support@demo.com", password: "password" },
+    admin: { username: "admin@demo.com", password: "password" },
+  },
 };
 
 export const VIEWPORT = { width: 1280, height: 800 };
@@ -112,6 +122,15 @@ export async function keycloakLogin(
   await page.waitForSelector("#password");
   await page.fill("#password", user.password);
   if (capture?.passwordShot) await shot(page, capture.dir, capture.passwordShot);
+  await page.click("#kc-login");
+}
+
+/** Keycloak one-page login (the stock `browser` flow, used by the `authz` realm). */
+export async function keycloakLoginOnePage(page: Page, user: { username: string; password: string }, capture?: { dir: string; shot: string }) {
+  await page.waitForSelector("#username");
+  await page.fill("#username", user.username);
+  await page.fill("#password", user.password);
+  if (capture) await shot(page, capture.dir, capture.shot);
   await page.click("#kc-login");
 }
 

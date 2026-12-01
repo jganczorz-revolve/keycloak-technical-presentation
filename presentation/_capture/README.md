@@ -29,6 +29,7 @@ HEADED=1 npx tsx capture-web.ts flows  # watch it
 | `admin` | `keycloak/img/config-*`, `flows-0*`, `service-account/img/0[23]*` | admin console as `admin/admin` |
 | `flows` | `keycloak/img/flows-1*`, `flows-2*` | deletes and re-registers `flows@demo.com`; CDP **virtual authenticator** for WebAuthn/passkeys, `otplib` for TOTP |
 | `theme` | `keycloak/img/theme-*` | Keycloakify dev server + real pages + MailHog emails (run after `flows`) |
+| `authz` | `authorization/img` | realm `authz`: admin console Authorization tab (settings, scopes, resources, policies, permissions, Evaluate for two users, export), then the SPA logged out and as each of the four users after *Call all*, and a permitted + a denied trace from Jaeger. Leaves no state behind |
 | `jaeger` | `otel/img` | picks traces through the Jaeger API (run last) |
 
 Images marked "rendered from captured data" are HTML tables built from data the script captured (network requests, storage, cookies), because DevTools can't be screenshotted headlessly.

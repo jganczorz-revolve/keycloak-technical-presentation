@@ -11,13 +11,17 @@ flowchart LR
   SSR["SSR server :3001<br/>confidential client"]
   EX["Express :3002<br/>service account"]
   MOB["Mobile app<br/>iOS + Android<br/>public client"]
+  AZC["authz SPA :3003"]
+  AZS["authz-server :3004<br/>resource server"]
   KC["Keycloak :8080<br/>realm demo · theme revolve"]
   J["Jaeger :16686"]
   PWA -- Auth Code + PKCE --> KC
   SSRB --> SSR -- Auth Code + secret --> KC
   SSR -- traceparent --> EX -- client_credentials + Admin API --> KC
   MOB -- system browser, PKCE --> KC
-  PWA & SSR & EX & MOB & KC -. OTLP .-> J
+  AZC -- Auth Code + PKCE --> KC
+  AZC -- /api --> AZS -- UMA decision --> KC
+  PWA & SSR & EX & MOB & AZS & KC -. OTLP .-> J
 ```
 
 ## Clients
@@ -32,6 +36,14 @@ flowchart LR
 ## Protecting an API: validating access tokens
 
 Express is also a resource server and validates callers' tokens in two ways: **introspection** (ask Keycloak on every request) vs **JWKS** (verify the signature locally). The page compares latency, Keycloak load, revocation and failure modes, with a live logout demo: [introspection vs JWKS](service-account/04-token-validation.md).
+
+## Authorization: Keycloak Authorization Services
+
+Who may do what, decided by Keycloak instead of role checks in code. A Vite SPA (realm `authz`) calls an Express API with public, user and admin endpoints; the API asks Keycloak for `resource#scope` on every call, and four users with job-function roles get `user:read` … `admin:write` through Keycloak policies.
+
+1. [Concepts, the model, and how the API asks Keycloak (UMA grant)](authorization/01-authorization-services.md)
+2. [Configuring it in the admin console: resource server, scopes, resources, policies, permissions, Evaluate](authorization/02-admin-console.md)
+3. [The app: each user, each endpoint, traces, a live policy change](authorization/03-app.md)
 
 ## Keycloak management
 
@@ -54,7 +66,7 @@ Express is also a resource server and validates callers' tokens in two ways: **i
 
 ## Test identities
 
-From [`realms/demo-realm.json`](../realms/demo-realm.json): `user@demo.com` and `admin@demo.com` (password `password`). The admin console uses `admin` / `admin`. The capture script registers `flows@demo.com` to demonstrate every authenticator.
+From [`realms/demo-realm.json`](../realms/demo-realm.json): `user@demo.com` and `admin@demo.com` (password `password`). The admin console uses `admin` / `admin`. The `authz` realm ([`realms/authz-realm.json`](../realms/authz-realm.json)) has `viewer@`, `editor@`, `support@` and `admin@demo.com` (password `password`). The capture script registers `flows@demo.com` to demonstrate every authenticator.
 
 ## Regenerating the screenshots
 
