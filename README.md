@@ -91,7 +91,9 @@ Confidential client `ssr-client` with server-side secret. Custom auth routes und
 - `refresh_token` — encrypted, session cookie (cleared on browser close)
 - `oidc_state` — temporary PKCE state cookie (deleted after callback)
 
-**Docker networking:** server-side calls use `KEYCLOAK_INTERNAL_URL` (`http://keycloak:8080`); browser redirects use `KEYCLOAK_PUBLIC_URL` (`http://localhost:8080`). `authorization_endpoint` and `end_session_endpoint` are rewritten to the public URL after discovery.
+**Docker networking:** server-side calls use `KEYCLOAK_INTERNAL_URL` (`http://keycloak:8080`); browser redirects use `KEYCLOAK_PUBLIC_URL` (`http://localhost:8080`). `authorization_endpoint` and `end_session_endpoint` are rewritten to the public URL after discovery. Back-channel calls (code exchange, refresh) send `Forwarded: host=localhost:8080;proto=http` (honoured because Keycloak runs with `KC_PROXY_HEADERS=forwarded`), so Keycloak resolves the public issuer and accepts refresh tokens issued to the browser-facing URL.
+
+**Logout** is a plain `<a href="/api/auth/logout">`, not a Next.js `<Link>`: a `<Link>` prefetches the route as an RSC request (which already runs the logout and drops the id token), and the real navigation then reaches Keycloak without `id_token_hint`, so Keycloak asks for confirmation.
 
 The home page links to the Keycloak Account Console (see [Account Console links](#account-console-links)).
 
@@ -292,6 +294,22 @@ Roles `app-user` and `app-admin` are realm roles mapped into the access token un
 
 ---
 
+## Presentation
+
+[`presentation/`](presentation/README.md) holds the presentation material: markdown pages illustrated with screenshots captured on the running stack, the iOS simulator and an Android device.
+
+| Folder | Pages |
+|--------|-------|
+| `public-client/` (PWA), `private-client/` (SSR), `mobile/` (iOS + Android), `service-account/` (Express) | Login flow · account management · token storage / SSO |
+| `keycloak/` | Configuration (Docker image, realm import, admin console) · Keycloakify theming · supported sign-in flows |
+| `otel/` | Tracing setup per service and the SSR → Express → Keycloak trace |
+
+Web screenshots are reproducible: [`presentation/_capture/capture-web.ts`](presentation/_capture/README.md) (Playwright on the installed Chrome) drives a fresh stack (`docker compose down -v && docker compose up --build -d`), using Chrome's virtual authenticator for WebAuthn/passkeys and `otplib` for TOTP. Mobile screenshots are manual; see [`presentation/_capture/mobile.md`](presentation/_capture/mobile.md). Steps that can't be captured (OS biometric prompts, Keychain/Keystore contents) are explained in notes on the pages.
+
+**Known issue:** in the `revolve` Account Console theme the sidebar navigation links render white on the white sidebar (fix belongs in `keycloak-theme/src/account/main.css`).
+
+---
+
 ## Project Structure
 
 ```
@@ -329,4 +347,10 @@ Roles `app-user` and `app-admin` are realm roles mapped into the access token un
     ├── src/auth/config.ts              # Static OIDC discovery (localhost via adb reverse)
     ├── src/auth/useAuth.tsx            # AuthContext + PKCE + SecureStore + runAction (AIA)
     └── src/telemetry/tracing.ts        # Custom RN OTLP exporter
+└── presentation/
+    ├── README.md                       # Index: client matrix, token storage at a glance
+    ├── public-client/ private-client/ mobile/ service-account/   # login flow, account management, token storage
+    ├── keycloak/                       # configuration, Keycloakify theming, sign-in flows
+    ├── otel/                           # tracing + Jaeger screenshots
+    └── _capture/                       # Playwright capture script + mobile capture checklist
 ```

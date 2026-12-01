@@ -58,6 +58,11 @@ keycloak-technical-presentation/
 │   ├── app/index.tsx
 │   ├── app/profile.tsx
 │   └── src/auth/useAuth.ts
+├── presentation/                      (Phase 12)
+│   ├── README.md
+│   ├── public-client/ private-client/ mobile/ service-account/
+│   ├── keycloak/ otel/
+│   └── _capture/                      (capture-web.ts, sections/, ios-shot.sh, android-shot.sh, mobile.md)
 └── keycloak-extension/                (Phase 11)
     ├── pom.xml
     └── src/
@@ -190,6 +195,7 @@ command: ["--collector.otlp.http.cors.allowed-origins=http://localhost:3000"]
 - Server-side calls: `KEYCLOAK_INTERNAL_URL` (`http://keycloak:8080`)
 - Browser redirect URIs: `KEYCLOAK_PUBLIC_URL` (`http://localhost:8080`)
 - Issuer metadata patched after discovery: `authorization_endpoint` + `end_session_endpoint` rewritten to public URL; token/jwks endpoints kept internal
+- Back-channel requests carry `Forwarded: host=localhost:8080;proto=http` (`custom.http_options` on the client) so Keycloak (`KC_PROXY_HEADERS=forwarded`) resolves the public issuer; without it refresh fails with `Invalid token issuer`
 - All server-side redirects use `APP_URL` env var (not `request.url` — resolves to `0.0.0.0` inside Docker)
 
 **middleware.ts:** Protects all non-auth routes; reads session via `getIronSession(request, response, options)` overload
@@ -198,6 +204,7 @@ command: ["--collector.otlp.http.cors.allowed-origins=http://localhost:3000"]
 - `export const dynamic = "force-dynamic"` required on all API routes (prevent build-time prerender hitting Keycloak)
 - `COOKIE_SECURE=false` in docker-compose — Next.js always sets `NODE_ENV=production` in `next start`
 - `getIronSession` in middleware must use `(request, response, options)` overload, not `(request.cookies, ...)`
+- Logout link must be a plain `<a>`, not `<Link>`: the RSC prefetch runs the logout first, and the follow-up navigation has no `id_token_hint` (Keycloak then shows a logout confirmation page)
 
 ---
 
@@ -344,6 +351,18 @@ The built-in `GET /admin/realms/{realm}/users` filters and pages, but always ord
 - **Build:** `extension-builder` stage (`maven:3.9-eclipse-temurin-21`, runs unit tests) → `/opt/keycloak/providers/keycloak-extension.jar` before `kc.sh build`.
 - **Express:** `/protected/users` forwards the whitelisted query params (incl. `sort`) to `users-sorted`; `/protected/users/count` → `users-sorted/count`. The service account's `view-users` role is enough.
 - **Tests:** JUnit 5 for `UserSort` (parsing, direction, nulls last, collation, tiebreak); manual curl checks against the running Keycloak.
+
+## Phase 12 — Presentation (`presentation/`)
+
+Markdown pages illustrated with screenshots from the running stack; a note replaces any step that can't be captured.
+
+- **Per client** (`public-client/`, `private-client/`, `mobile/`, `service-account/`): `01-login-flow.md`, `02-account-management.md`, `03-token-storage.md` (storage + SSO, or why there is none). Mobile pages show iOS | Android side by side. The service account's "account management" = managing users through the Admin API (`users-sorted`).
+- **`keycloak/`:** `01-configuration.md` (Docker stages, realm import, admin console tour), `02-theming-keycloakify.md` (stock vs `revolve`, dev preview, emails in MailHog), `03-sign-in-flows.md` (`browser-passkeys`, every factor's enrolment and login path, AIA).
+- **`otel/README.md`:** SDK per service, SSR → Express → Keycloak trace.
+- **Capture tooling (`presentation/_capture/`):**
+  - `capture-web.ts` + `sections/*.ts`: Playwright on the installed Chrome (`channel: "chrome"`), sections `pwa`, `ssr`, `service-account`, `admin`, `flows`, `theme`, `jaeger`. WebAuthn via the CDP virtual authenticator; TOTP via `otplib`; DevTools-only data (storage, cookies, requests) rendered as tables from captured data.
+  - Mobile is manual: `ios-shot.sh` (`simctl io screenshot`), `android-shot.sh` (`adb screencap`, refuses while non-demo e-mails are on screen), `android-ui.sh`; checklist in `mobile.md`. Clean status bars via `simctl status_bar` / SystemUI demo mode; simulated Face ID for iOS passkeys.
+- **Not captured by design:** Android passkey / biometric prompts (owner's Google account, FLAG_SECURE), Keychain / Keystore contents.
 
 ---
 
