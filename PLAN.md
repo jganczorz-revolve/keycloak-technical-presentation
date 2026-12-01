@@ -285,6 +285,31 @@ mobile/
 
 ---
 
+## Phase 8 — Keycloakify Theme (`keycloak-theme/`)
+
+One Keycloakify 11 project builds theme `revolve` (login + account + email), branded from revolve.healthcare (primary `#0c47c0`, navy `#062460`, surface `#f3f7fe`, text `#343434`, Poppins, logo, favicon, homepage photo).
+
+- **Rule: no structural changes, CSS only.**
+- Login: default `DefaultPage` + `Template` (`doUseDefaultCss`), plus `src/login/main.css`. Selectors are scoped under `.login-pf` so they beat the injected default CSS.
+- Account: `accountThemeImplementation: "Single-Page"` → `@keycloakify/keycloak-account-ui` `~260502.x` (matches Keycloak 26.5). The owned `account/KcPage.tsx` only adds `import "./main.css"` (PatternFly 5 token overrides, navy masthead, white logo via CSS `content:`).
+- Email: `@keycloakify/email-native`. The owned `email/html/template.ftl` restyles the `emailLayout` wrapper; the logo is a data URI.
+- Docker: a `theme-builder` stage (node:22-bookworm + maven) runs `keycloakify build`, and the jar goes to `/opt/keycloak/providers/` before `kc.sh build`.
+- Realm: `loginTheme` / `accountTheme` / `emailTheme` = `revolve`. The custom `clientScopes` block is removed so Keycloak creates its standard scopes. Without `profile`, the Account Console failed with `invalid_scope`; the built-in `roles` scope keeps `realm_access.roles` and adds the `account` audience.
+
+## Phase 9 — PWA + SSR → Account Console
+
+A "Manage account" link to `{issuer}/account/?referrer=<clientId>&referrer_uri=<app root>` (the console shows a "Back to …" link, and SSO means no re-login). `ssr-client` needs `http://localhost:3001/` in its redirect URIs, because `referrer_uri` must match one.
+
+## Phase 10 — Mobile Profile + Security
+
+- Networking: `adb reverse tcp:8080 tcp:8080` (+ `4318`), and the app uses `localhost` (a secure context, needed for WebAuthn).
+- Realm: `aud: account` already comes from the built-in `roles` scope (Phase 8), plus an explicit `requiredActions` list (TOTP, WebAuthn, passwordless, recovery codes, `delete_credential`, …).
+- `src/account/api.ts`: Account REST API (`GET/POST /account/`, `GET /account/credentials`).
+- `useAuth.runAction(kc_action)`: Application Initiated Actions via a new `AuthRequest` with `extraParams.kc_action`, reading `kc_action_status`.
+- Screens: `profile.tsx` (a dynamic form from `userProfileMetadata`), `security.tsx` (account actions + authenticators from `/account/credentials`: set up / update / remove via `delete_credential:<id>`), and `claims.tsx` (the old token claims screen).
+
+---
+
 ## Key Risks / Mitigations
 
 | Risk | Mitigation |

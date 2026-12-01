@@ -2,6 +2,9 @@
   "realm": "demo",
   "displayName": "OAuth2 Demo",
   "enabled": true,
+  "loginTheme": "revolve",
+  "accountTheme": "revolve",
+  "emailTheme": "revolve",
   "registrationAllowed": true,
   "registrationEmailAsUsername": true,
   "verifyEmail": false,
@@ -109,47 +112,6 @@
       "protocol": "openid-connect",
       "redirectUris": [],
       "webOrigins": []
-    }
-  ],
-  "clientScopes": [
-    {
-      "name": "roles",
-      "description": "OpenID Connect scope for add user roles information to the access and id token",
-      "protocol": "openid-connect",
-      "attributes": {
-        "include.in.token.scope": "true",
-        "display.on.consent.screen": "true"
-      },
-      "protocolMappers": [
-        {
-          "name": "realm roles",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-realm-role-mapper",
-          "consentRequired": false,
-          "config": {
-            "multivalued": "true",
-            "userinfo.token.claim": "true",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "claim.name": "realm_access.roles",
-            "jsonType.label": "String"
-          }
-        },
-        {
-          "name": "client roles",
-          "protocol": "openid-connect",
-          "protocolMapper": "oidc-usermodel-client-role-mapper",
-          "consentRequired": false,
-          "config": {
-            "multivalued": "true",
-            "userinfo.token.claim": "true",
-            "id.token.claim": "true",
-            "access.token.claim": "true",
-            "claim.name": "resource_access.${client_id}.roles",
-            "jsonType.label": "String"
-          }
-        }
-      ]
     }
   ],
   "defaultDefaultClientScopes": [

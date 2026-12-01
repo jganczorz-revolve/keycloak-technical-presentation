@@ -1,0 +1,21 @@
+/*
+ * Revolve brand tokens, taken from https://revolve.healthcare/.
+ * Shared by the login and account themes. Only design tokens live here, no layout.
+ */
+@import "@fontsource/poppins/400.css";
+@import "@fontsource/poppins/500.css";
+@import "@fontsource/poppins/600.css";
+
+:root {
+  --rv-primary: #0c47c0;
+  --rv-primary-dark: #083286;
+  --rv-primary-darker: #062460;
+  --rv-primary-light: #5287f4;
+  --rv-surface: #f3f7fe;
+  --rv-text: #343434;
+  --rv-muted: #6e6e6e;
+  --rv-border: #ececec;
+  --rv-accent: #f58b72;
+  --rv-font: "Poppins", "Helvetica Neue", Arial, sans-serif;
+  --rv-radius: 12px;
+}

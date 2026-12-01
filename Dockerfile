@@ -1,3 +1,18 @@
+# ── Stage 1: build the Revolve theme jar with Keycloakify ────────────────────
+# `keycloakify build` packages the theme with Maven, so the image needs both
+# Node and Maven (which pulls in a JDK).
+FROM node:22-bookworm AS theme-builder
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends maven \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /theme
+COPY keycloak-theme/package*.json ./
+# The postinstall script (keycloakify sync-extensions) needs the sources, so it runs after COPY
+RUN npm ci --ignore-scripts
+COPY keycloak-theme/ ./
+RUN npx keycloakify sync-extensions && npm run build && npx keycloakify build
+
+# ── Stage 2: optimised Keycloak build with the theme provider ────────────────
 FROM quay.io/keycloak/keycloak:26.5.6 AS keycloak-builder
 
 ENV KC_DB=postgres \
@@ -5,6 +20,7 @@ ENV KC_DB=postgres \
   KC_HTTP_MANAGEMENT_HEALTH_ENABLED=false \
   KC_TRACING_ENABLED=true \ 
   KC_HTTP_ENABLED=true
+COPY --from=theme-builder /theme/dist_keycloak/keycloak-theme.jar /opt/keycloak/providers/keycloak-theme.jar
 RUN /opt/keycloak/bin/kc.sh build
 
 # -------

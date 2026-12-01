@@ -41,6 +41,8 @@ docker compose up --build
 
 Keycloak imports the realm on first startup — allow ~90 s for the healthcheck to pass. Once up, open [http://localhost:3000](http://localhost:3000).
 
+> **Realm changes need a fresh database.** `--import-realm` skips a realm that already exists, so after pulling changes to `realms/demo-realm.json` run `docker compose down -v` (wipes the PostgreSQL volume) before `docker compose up --build`.
+
 ---
 
 ## URLs
@@ -120,6 +122,34 @@ npx expo run:android
 
 ---
 
+## Keycloak Theme (Keycloakify)
+
+[`keycloak-theme/`](keycloak-theme/) is a [Keycloakify](https://www.keycloakify.dev/) project that builds one theme, `revolve`, covering all three theme types. Branding (colours, Poppins font, logo, favicon, background photo) comes from [revolve.healthcare](https://revolve.healthcare/).
+
+| Theme type | Implementation | What's customised |
+|------------|----------------|-------------------|
+| Login | keycloakify `DefaultPage` + `Template` (default Keycloak markup) | CSS only: [`src/login/main.css`](keycloak-theme/src/login/main.css) |
+| Account | Single-Page: `@keycloakify/keycloak-account-ui` (Keycloak 26 Account Console, PatternFly 5) | CSS only: [`src/account/main.css`](keycloak-theme/src/account/main.css) |
+| Email | `@keycloakify/email-native` (Keycloak base FreeMarker templates) | Layout wrapper only: [`src/email/html/template.ftl`](keycloak-theme/src/email/html/template.ftl) |
+
+No page structure is changed, only styles. Shared brand tokens live in [`src/shared-brand.css`](keycloak-theme/src/shared-brand.css).
+
+**How it gets into Keycloak:** the root `Dockerfile` has a `theme-builder` stage (Node + Maven) that runs `keycloakify build`, then copies `dist_keycloak/keycloak-theme.jar` into `/opt/keycloak/providers/` before `kc.sh build`. The realm sets `loginTheme`, `accountTheme` and `emailTheme` to `revolve`.
+
+**Synced sources:** the account UI and email templates are copied into `src/account`, `src/shared` and `src/email` by the `postinstall` script (`keycloakify sync-extensions`) and gitignored via the Keycloakify-managed `src/.gitignore`. Only the files claimed with `npx keycloakify own` are committed: `account/KcPage.tsx` (imports the stylesheet) and `email/html/template.ftl`.
+
+**Local preview:**
+
+```bash
+cd keycloak-theme
+npm install
+npm run dev    # mocked login page at http://localhost:5173/?page=login.ftl (try register.ftl, login-otp.ftl, …)
+```
+
+**Email logo:** emails embed the logo as a data URI, because theme resource URLs carry a build hash and email images need an absolute URL. MailHog renders it; production clients like Gmail block data URIs, so a real deployment should host the logo publicly.
+
+---
+
 ## OpenTelemetry
 
 | Service | `service.name` | SDK | Notes |
@@ -145,7 +175,7 @@ The realm is auto-imported from [`realms/demo-realm.json`](realms/demo-realm.jso
 | `express-client` | confidential | Client Credentials |
 | `mobile-client` | public | Authorization Code + PKCE |
 
-Roles `app-user` and `app-admin` are realm roles mapped into the access token under `realm_access.roles`. Access token lifespan is 300 s (demonstrates the refresh flow).
+Roles `app-user` and `app-admin` are realm roles mapped into the access token under `realm_access.roles` by Keycloak's built-in `roles` client scope. The realm defines no custom client scopes, so Keycloak creates its standard ones (`profile`, `email`, `roles`, `offline_access`, …), which the Account Console needs. Access token lifespan is 300 s (demonstrates the refresh flow).
 
 ---
 
@@ -154,8 +184,14 @@ Roles `app-user` and `app-admin` are realm roles mapped into the access token un
 ```
 .
 ├── docker-compose.yml
-├── Dockerfile                          # Keycloak 26.5.6 multi-stage build
-├── realms/demo-realm.json              # Auto-imported realm: 4 clients, 2 users, roles
+├── Dockerfile                          # Theme build (Keycloakify) + Keycloak 26.5.6 multi-stage build
+├── realms/demo-realm.json              # Auto-imported realm: 4 clients, 2 users, roles, revolve theme
+├── keycloak-theme/
+│   ├── vite.config.ts                  # keycloakify plugin: themeName "revolve", Single-Page account
+│   ├── src/shared-brand.css            # Revolve colour/font tokens
+│   ├── src/login/main.css              # Login theme CSS
+│   ├── src/account/main.css            # Account Console CSS (PatternFly 5 tokens)
+│   └── src/email/html/template.ftl     # Branded email layout
 ├── pwa/
 │   ├── src/auth/AuthProvider.tsx       # react-oidc-context setup
 │   └── src/telemetry/tracing.ts        # Browser OTel + fetch instrumentation

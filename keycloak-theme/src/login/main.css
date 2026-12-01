@@ -1,0 +1,206 @@
+/*
+ * Revolve login theme: restyles the default Keycloak login pages with CSS only.
+ * The page structure (Template + DefaultPage from keycloakify) is unchanged.
+ *
+ * Every selector starts with `.login-pf` (the class on <html>) so these rules
+ * beat the default Keycloak stylesheets that keycloakify injects at runtime.
+ */
+@import "../shared-brand.css";
+
+/* ── PatternFly 4 tokens used by the default login CSS ─────────────────── */
+.login-pf {
+  --pf-global--primary-color--100: var(--rv-primary);
+  --pf-global--primary-color--200: var(--rv-primary-dark);
+  --pf-global--primary-color--dark-100: var(--rv-primary-dark);
+  --pf-global--link--Color: var(--rv-primary);
+  --pf-global--link--Color--hover: var(--rv-primary-dark);
+  --pf-global--active-color--100: var(--rv-primary);
+  --pf-global--FontFamily--sans-serif: var(--rv-font);
+  --pf-global--FontFamily--heading--sans-serif: var(--rv-font);
+  --pf-global--Color--100: var(--rv-text);
+  --pf-c-button--BorderRadius: 8px;
+  --pf-c-form-control--focus--BorderBottomColor: var(--rv-primary);
+  --pf-c-form-control--hover--BorderBottomColor: var(--rv-primary);
+}
+
+/* ── Page background: homepage photo + navy overlay ────────────────────── */
+.login-pf body {
+  font-family: var(--rv-font);
+  color: var(--rv-text);
+  background:
+    linear-gradient(135deg, rgba(6, 36, 96, 0.82) 0%, rgba(12, 71, 192, 0.55) 100%),
+    url("../assets/login-bg.jpg") no-repeat center center fixed;
+  background-size: cover;
+}
+
+.login-pf h1,
+.login-pf h2,
+.login-pf h3,
+.login-pf label,
+.login-pf input,
+.login-pf button {
+  font-family: var(--rv-font);
+}
+
+/* ── Header: replace the realm name with the Revolve logo ──────────────── */
+.login-pf #kc-header-wrapper {
+  font-size: 0;
+  color: transparent;
+  letter-spacing: 0;
+  padding: 56px 10px 28px;
+  display: flex;
+  justify-content: center;
+}
+
+.login-pf #kc-header-wrapper::before {
+  content: "";
+  display: block;
+  width: 220px;
+  height: 50px;
+  background: url("../assets/revolve_logo.svg") no-repeat center / contain;
+  /* the logo is brand blue: render it white on top of the photo */
+  filter: brightness(0) invert(1);
+}
+
+/* ── Card ──────────────────────────────────────────────────────────────── */
+.login-pf .card-pf {
+  border-top: 0;
+  border-radius: var(--rv-radius);
+  box-shadow: 0 24px 48px rgba(6, 36, 96, 0.35);
+  padding: 8px 32px 16px;
+  background: #fff;
+}
+
+/* "New user? Register" strip: bleed to the card edges (matches the padding above) */
+.login-pf #kc-info {
+  margin: 24px -32px -16px;
+}
+
+.login-pf #kc-info-wrapper {
+  background-color: var(--rv-surface);
+  border-top: 1px solid var(--rv-border);
+  border-radius: 0 0 var(--rv-radius) var(--rv-radius);
+  text-align: center;
+}
+
+.login-pf #kc-page-title {
+  color: var(--rv-primary-darker);
+  font-weight: 600;
+  font-size: 24px;
+}
+
+/* ── Inputs ────────────────────────────────────────────────────────────── */
+.login-pf .pf-c-form-control {
+  border-radius: 8px;
+  border: 1px solid #cfcfcf;
+  background: #fff;
+  min-height: 44px;
+}
+
+.login-pf .pf-c-form-control:hover,
+.login-pf .pf-c-form-control:focus {
+  border-color: var(--rv-primary);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(82, 135, 244, 0.25);
+}
+
+.login-pf .pf-c-form-control[aria-invalid="true"] {
+  border-color: #c9190b;
+}
+
+.login-pf .pf-c-input-group .pf-c-form-control {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.login-pf .pf-c-input-group .pf-c-button.pf-m-control {
+  border-radius: 0 8px 8px 0;
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+.login-pf .pf-c-button.pf-m-primary {
+  background-color: var(--rv-primary);
+  border-radius: 8px;
+  font-weight: 500;
+  min-height: 44px;
+  transition: background-color 0.15s ease;
+}
+
+.login-pf .pf-c-button.pf-m-primary:hover,
+.login-pf .pf-c-button.pf-m-primary:focus {
+  background-color: var(--rv-primary-dark);
+}
+
+.login-pf .pf-c-button.btn-default,
+.login-pf .pf-c-button.pf-m-secondary {
+  border-radius: 8px;
+  color: var(--rv-primary);
+  border: 1px solid var(--rv-primary);
+  background: #fff;
+}
+
+/* ── Links ─────────────────────────────────────────────────────────────── */
+.login-pf a {
+  color: var(--rv-primary);
+}
+
+.login-pf a:hover {
+  color: var(--rv-primary-dark);
+}
+
+/* ── Alerts ────────────────────────────────────────────────────────────── */
+.login-pf .pf-c-alert {
+  border-radius: 8px;
+}
+
+.login-pf .pf-c-alert.pf-m-info {
+  background: var(--rv-surface);
+  border-top-color: var(--rv-primary);
+}
+
+/* ── Authenticator selection / OTP tiles ───────────────────────────────── */
+.login-pf .select-auth-box-parent,
+.login-pf .pf-c-tile {
+  border-radius: 8px;
+}
+
+.login-pf .select-auth-box-parent:hover {
+  border-color: var(--rv-primary);
+}
+
+.login-pf .select-auth-box-icon,
+.login-pf .select-auth-box-arrow {
+  color: var(--rv-primary);
+}
+
+/* ── Small screens: Keycloak switches to a plain white page ────────────── */
+@media (max-width: 767px) {
+  .login-pf body {
+    background: var(--rv-surface);
+  }
+
+  .login-pf #kc-header-wrapper {
+    padding: 24px 15px 8px;
+    justify-content: flex-start;
+  }
+
+  .login-pf #kc-header-wrapper::before {
+    width: 150px;
+    height: 34px;
+    filter: none;
+  }
+
+  .login-pf .card-pf {
+    box-shadow: none;
+    border-radius: 0;
+    padding: 0 16px;
+  }
+
+  .login-pf #kc-info {
+    margin: 24px -16px 0;
+  }
+
+  .login-pf #kc-info-wrapper {
+    border-radius: 0;
+  }
+}

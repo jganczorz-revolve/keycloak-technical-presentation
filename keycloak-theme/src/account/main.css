@@ -1,0 +1,105 @@
+/*
+ * Revolve account theme: restyles the Keycloak Account Console (PatternFly 5,
+ * keycloak-account-ui) with CSS only. Components and layout are unchanged.
+ *
+ * PatternFly loads its stylesheets lazily, after this file, so every rule
+ * here is made a little more specific (`html:root`, `html body …`) to win
+ * regardless of load order.
+ *
+ * The console follows the OS colour scheme (`html.pf-v5-theme-dark`).
+ * Brand accents apply to both schemes; text and surface colours are
+ * overridden only in light mode so dark mode keeps PatternFly's palette.
+ */
+@import "../shared-brand.css";
+
+/* ── Brand tokens: both colour schemes ──────────────────────────────────── */
+html:root {
+  --pf-v5-global--primary-color--100: var(--rv-primary);
+  --pf-v5-global--primary-color--200: var(--rv-primary-dark);
+  --pf-v5-global--primary-color--dark-100: var(--rv-primary-dark);
+  --pf-v5-global--active-color--100: var(--rv-primary);
+  --pf-v5-global--active-color--400: var(--rv-primary-light);
+  --pf-v5-global--link--Color: var(--rv-primary);
+  --pf-v5-global--link--Color--hover: var(--rv-primary-dark);
+  --pf-v5-global--FontFamily--text: var(--rv-font);
+  --pf-v5-global--FontFamily--heading: var(--rv-font);
+  --pf-v5-global--FontFamily--sans-serif: var(--rv-font);
+  --pf-v5-global--FontFamily--heading--sans-serif: var(--rv-font);
+}
+
+html body {
+  font-family: var(--rv-font);
+}
+
+/* ── Masthead: Revolve navy with the logo in white ──────────────────────── */
+html body .pf-v5-c-masthead {
+  --pf-v5-c-masthead--BackgroundColor: var(--rv-primary-darker);
+  border-bottom: 3px solid var(--rv-primary);
+}
+
+/* the toolbar inside the masthead paints its own background otherwise */
+html body .pf-v5-c-masthead .pf-v5-c-toolbar {
+  --pf-v5-c-toolbar--BackgroundColor: transparent;
+  background-color: transparent;
+}
+
+html body .pf-v5-c-masthead__brand img {
+  content: url("../assets/revolve_logo.svg");
+  height: 32px;
+  width: auto;
+  filter: brightness(0) invert(1);
+}
+
+/* ── Buttons and form controls ──────────────────────────────────────────── */
+html body .pf-v5-c-button {
+  --pf-v5-c-button--BorderRadius: 8px;
+}
+
+html body .pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--rv-primary);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--rv-primary-dark);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--rv-primary-dark);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--rv-primary-darker);
+}
+
+html body .pf-v5-c-form-control {
+  --pf-v5-c-form-control--BorderRadius: 6px;
+  --pf-v5-c-form-control--focus--after--BorderBottomColor: var(--rv-primary);
+  --pf-v5-c-form-control--hover--after--BorderBottomColor: var(--rv-primary);
+}
+
+/* ── Light scheme only: Revolve text and surface colours ────────────────── */
+html:root:not(.pf-v5-theme-dark) {
+  --pf-v5-global--Color--100: var(--rv-text);
+  --pf-v5-global--BackgroundColor--light-300: var(--rv-surface);
+}
+
+html:not(.pf-v5-theme-dark) body .pf-v5-c-page {
+  --pf-v5-c-page--BackgroundColor: var(--rv-surface);
+}
+
+html:not(.pf-v5-theme-dark) body .pf-v5-c-page__sidebar {
+  --pf-v5-c-page__sidebar--BackgroundColor: #fff;
+  border-right: 1px solid var(--rv-border);
+}
+
+html:not(.pf-v5-theme-dark) body .pf-v5-c-page__sidebar .pf-v5-c-nav__link.pf-m-current,
+html:not(.pf-v5-theme-dark) body .pf-v5-c-page__sidebar .pf-v5-c-nav__link:hover {
+  color: var(--rv-primary);
+  background-color: var(--rv-surface);
+}
+
+html:not(.pf-v5-theme-dark) body .pf-v5-c-card {
+  border-radius: var(--rv-radius);
+  box-shadow: 0 4px 16px rgba(6, 36, 96, 0.08);
+}
+
+html:not(.pf-v5-theme-dark) body .pf-v5-c-title {
+  color: var(--rv-primary-darker);
+}
+
+/* ── Dark scheme: lighter brand blue so links stay readable ─────────────── */
+html.pf-v5-theme-dark:root {
+  --pf-v5-global--link--Color: var(--rv-primary-light);
+  --pf-v5-global--link--Color--hover: #a9c3fa;
+}
