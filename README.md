@@ -29,7 +29,7 @@ Browser  ──►  UMA SPA (:3005)   ──/api──►  uma-server (:3006)   
            └── ticket → RPT, Account REST (owner) ──────────────────────────────────►  Keycloak (realm uma)
 ```
 
-All four apps export traces to Jaeger. The SSR → Express call demonstrates W3C `traceparent` propagation as a single connected trace.
+The four client apps, both authorization demo servers (`authz-server`, `uma-server`) and Keycloak export traces to Jaeger. The SSR → Express call demonstrates W3C `traceparent` propagation as a single connected trace.
 
 ---
 
@@ -199,7 +199,7 @@ The Account REST API calls send the user's access token: it carries `aud: accoun
 
 **WebAuthn / passkeys on Android:** verified on a physical device. With `adb reverse`, the relying party is `localhost` (a secure context), and Google Password Manager accepts it:
 1. Security → Passkey → Set up (`webauthn-register-passwordless`) → Register → Google Password Manager "Create passkey".
-2. Log in → username → Try Another Way → Passkey → Sign in with Passkey. No password is typed.
+2. Log in → username → Try Another Way → Passkey → Sign in with Passkey. No password is typed. (Verified before the realm turned on *Enable Passkeys*. The username page now also has *Sign in with Passkey* directly; on Android that path isn't verified.)
 
 Both steps ask for the device's screen lock or fingerprint (user verification). Android blocks screenshots while that prompt is shown.
 
@@ -261,7 +261,7 @@ browser-passkeys forms                   ALTERNATIVE
     └── Recovery Authentication Code     ALTERNATIVE
 ```
 
-Keycloak only offers an authenticator for setup (Account Console, `GET /account/credentials`, the mobile Security screen) when the login flow uses it, so this flow is what makes WebAuthn, passkeys and recovery codes available. Login is two steps: username, then password (or "Try another way" → passkey once one is registered). The required actions used by the Security screen are listed explicitly in `requiredActions` in the realm file.
+Keycloak only offers an authenticator for setup (Account Console, `GET /account/credentials`, the mobile Security screen) when the login flow uses it, so this flow is what makes WebAuthn, passkeys and recovery codes available. Login is two steps: username, then password (or "Try another way" → passkey once one is registered). The realm also turns on **Enable Passkeys** (`webAuthnPolicyPasswordlessPasskeysEnabled`, Keycloak 26.4+), so the username and password pages show a *Sign in with Passkey* button and mark the e-mail field for passkey autofill. A passkey login from the username page skips the password and the second factor. The required actions used by the Security screen are listed explicitly in `requiredActions` in the realm file.
 
 ---
 

@@ -115,7 +115,16 @@ export async function admin(browser: Browser) {
   const otpTab = page.getByRole("tab", { name: /OTP Policy/i });
   if (await otpTab.count()) { await otpTab.click(); await page.waitForTimeout(600); await shot(page, DIR, "flows-04-otp-policy"); }
   const wa = page.getByRole("tab", { name: /^Webauthn Passwordless Policy/i });
-  if (await wa.count()) { await wa.click(); await page.waitForTimeout(600); await shot(page, DIR, "flows-05-passkey-policy"); }
+  if (await wa.count()) {
+    await wa.click();
+    await page.waitForTimeout(600);
+    // Taller viewport so the "Enable Passkeys" switch at the bottom of the form is in the shot
+    // (the admin console scrolls inside its own container, so fullPage wouldn't help).
+    const vp = page.viewportSize();
+    await page.setViewportSize({ width: vp?.width ?? 1440, height: 1350 });
+    await shot(page, DIR, "flows-05-passkey-policy");
+    if (vp) await page.setViewportSize(vp);
+  }
 
   await open(page, "/sessions", /Sessions/);
   await shot(page, DIR, "config-18-sessions");

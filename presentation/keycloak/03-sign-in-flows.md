@@ -47,7 +47,7 @@ flowchart TD
 **Required actions.** Every action a user can be sent to (by an admin, at registration, or as an AIA with `kc_action`). They're listed explicitly in the realm JSON.
 ![Required actions](img/flows-03-required-actions.png)
 
-**Policies:** OTP (TOTP, SHA1, 6 digits, 30 s) and the passwordless WebAuthn policy (user verification for passkeys).
+**Policies:** OTP (TOTP, SHA1, 6 digits, 30 s) and the passwordless WebAuthn policy (user verification for passkeys, and **Enable Passkeys** switched on, which adds passkey sign-in to the username and password pages; see step 5 below).
 ![OTP policy](img/flows-04-otp-policy.png)
 ![Passkey policy](img/flows-05-passkey-policy.png)
 
@@ -97,7 +97,13 @@ Each login below starts with no SSO cookie (cookies cleared), so the whole flow 
 |---|---|---|
 | ![First factor choice](img/flows-25-first-factor-choice.png) | ![Passkey login](img/flows-26-passkey-login.png) | ![Logged in with passkey](img/flows-27-logged-in-with-passkey.png) |
 
-**5. Already logged in somewhere: the `Cookie` authenticator** satisfies the flow with no form. The [PWA new-tab capture](../public-client/03-token-storage.md) and every AIA in the [mobile app](../mobile/02-account-management.md) show this.
+**5. *Enable Passkeys*: "Sign in with Passkey" right on the username page.** Since Keycloak 26.3 (preview; fully supported in 26.4), the passwordless policy's *Enable Passkeys* switch adds passkeys to the default username forms. The username page gets a *Sign in with Passkey* button (modal UI). The e-mail field also becomes an autofill target (`autocomplete="username webauthn"`, conditional UI). One click and the authenticator sign the user in: no e-mail, no password, no second factor. Path 4 still works from the password page. The `revolve` theme needed no change: Keycloakify 11.16 renders both. On phones, see [mobile: passkeys in the login form](../mobile/01-login-flow.md#passkeys-in-the-login-form-enable-passkeys).
+
+| Username page with *Sign in with Passkey* | Logged in |
+|---|---|
+| ![Username page with passkey button](img/flows-28-username-passkey-button.png) | ![Logged in with passkey from the username page](img/flows-29-logged-in-from-username.png) |
+
+**6. Already logged in somewhere: the `Cookie` authenticator** satisfies the flow with no form. The [PWA new-tab capture](../public-client/03-token-storage.md) and every AIA in the [mobile app](../mobile/02-account-management.md) show this.
 
 ## Application Initiated Actions (AIA)
 

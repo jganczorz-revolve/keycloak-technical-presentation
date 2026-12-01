@@ -45,6 +45,7 @@ xcrun simctl spawn booted notifyutil -p com.apple.BiometricKit_Sim.pearl.match  
 | 7 | AIA: delete_credential → removed | 19–20 | n/a |
 | 7b | AIA: recovery codes → Cancel | n/a | 10–11 |
 | 8 | Log out → passkey login | 21–24 | not captured (personal Google account / FLAG_SECURE) |
+| 8b | *Enable Passkeys* on: username page with *Sign in with Passkey* → iOS sheet without typing → home (also retake 03–04) | 25–27 | 13 (username page only; typing the e-mail opens Chrome's saved-password sheet) |
 | 9 | `USE_OFFLINE_SESSION=true`: home, claims, AIA asks to log in | 30–32 | 30–33 |
 
 ## Restore afterwards
