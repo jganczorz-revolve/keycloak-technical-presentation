@@ -114,3 +114,22 @@ export async function keycloakLogin(
   if (capture?.passwordShot) await shot(page, capture.dir, capture.passwordShot);
   await page.click("#kc-login");
 }
+
+/** Account Console → Account security → Signing in / Device activity, through the sidebar like a user. */
+export async function accountSecurity(page: Page, dir: string, prefix: string) {
+  const security = page.getByRole("button", { name: "Account security" });
+  if ((await security.getAttribute("aria-expanded")) !== "true") await security.click();
+  await page.getByRole("link", { name: "Signing in" }).click();
+  await page.getByText(/Basic authentication/i).first().waitFor({ timeout: 30_000 });
+  // The console scrolls an inner pane, so fullPage doesn't help: grow the viewport instead.
+  await page.setViewportSize({ width: VIEWPORT.width, height: 1500 });
+  await page.waitForTimeout(1000);
+  await shot(page, dir, `${prefix}a-account-signing-in`);
+  await page.setViewportSize(VIEWPORT);
+  await page.getByRole("link", { name: "Device activity" }).click();
+  await page.getByText(/Signed in devices/i).first().waitFor({ timeout: 30_000 });
+  await page.waitForTimeout(1000);
+  await shot(page, dir, `${prefix}b-account-device-activity`);
+  await page.getByRole("link", { name: "Personal info" }).click();
+  await page.getByText(/Manage your basic information/i).first().waitFor({ timeout: 30_000 });
+}

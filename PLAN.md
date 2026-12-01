@@ -309,7 +309,7 @@ One Keycloakify 11 project builds theme `revolve` (login + account + email), bra
 
 - **Rule: no structural changes, CSS only.**
 - Login: default `DefaultPage` + `Template` (`doUseDefaultCss`), plus `src/login/main.css`. Selectors are scoped under `.login-pf` so they beat the injected default CSS.
-- Account: `accountThemeImplementation: "Single-Page"` → `@keycloakify/keycloak-account-ui` `~260502.x` (matches Keycloak 26.5). The owned `account/KcPage.tsx` only adds `import "./main.css"` (PatternFly 5 token overrides, navy masthead, white logo via CSS `content:`).
+- Account: `accountThemeImplementation: "Single-Page"` → `@keycloakify/keycloak-account-ui` `~260502.x` (matches Keycloak 26.5). The owned `account/KcPage.tsx` only adds `import "./main.css"` (PatternFly 5 token overrides, navy masthead, white logo via CSS `content:`, light sidebar nav: the `--pf-v5-c-nav__*` variables are reset inside the sidebar, because PF5's sidebar nav is dark by default).
 - Email: `@keycloakify/email-native`. The owned `email/html/template.ftl` restyles the `emailLayout` wrapper; the logo is a data URI.
 - Docker: a `theme-builder` stage (node:22-bookworm + maven) runs `keycloakify build`, and the jar goes to `/opt/keycloak/providers/` before `kc.sh build`.
 - Realm: `loginTheme` / `accountTheme` / `emailTheme` = `revolve`. The custom `clientScopes` block is removed so Keycloak creates its standard scopes. Without `profile`, the Account Console failed with `invalid_scope`; the built-in `roles` scope keeps `realm_access.roles` and adds the `account` audience.

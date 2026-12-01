@@ -83,6 +83,23 @@ html:not(.pf-v5-theme-dark) body .pf-v5-c-page__sidebar {
   border-right: 1px solid var(--rv-border);
 }
 
+/* PatternFly's sidebar nav is dark by default (white links, grey hover). The
+   sidebar is white here, so switch the nav to dark text on light surfaces. */
+html:not(.pf-v5-theme-dark) body .pf-v5-c-page__sidebar .pf-v5-c-nav {
+  --pf-v5-c-nav__link--Color: var(--rv-text);
+  --pf-v5-c-nav__link--hover--Color: var(--rv-primary);
+  --pf-v5-c-nav__link--m-current--Color: var(--rv-primary);
+  --pf-v5-c-nav__link--hover--BackgroundColor: var(--rv-surface);
+  --pf-v5-c-nav__link--m-current--BackgroundColor: var(--rv-surface);
+  --pf-v5-c-nav__link--before--BorderColor: var(--rv-border);
+  --pf-v5-c-nav__link--m-current--after--BorderColor: var(--rv-primary);
+  --pf-v5-c-nav__section-title--Color: var(--rv-primary-darker);
+}
+
+html:not(.pf-v5-theme-dark) body .pf-v5-c-page__sidebar .pf-v5-c-nav__toggle-icon {
+  color: var(--rv-muted);
+}
+
 html:not(.pf-v5-theme-dark) body .pf-v5-c-page__sidebar .pf-v5-c-nav__link.pf-m-current,
 html:not(.pf-v5-theme-dark) body .pf-v5-c-page__sidebar .pf-v5-c-nav__link:hover {
   color: var(--rv-primary);

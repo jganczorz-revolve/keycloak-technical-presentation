@@ -1,5 +1,5 @@
 import type { Browser } from "playwright";
-import { URLS, USERS, keycloakLogin, newContext, redact, renderTable, saveState, shot } from "../lib.ts";
+import { URLS, USERS, accountSecurity, keycloakLogin, newContext, redact, renderTable, saveState, shot } from "../lib.ts";
 
 const DIR = "private-client";
 
@@ -69,6 +69,7 @@ export async function ssr(browser: Browser) {
   await page.getByText(/Personal info/i).first().waitFor({ timeout: 30_000 });
   await page.waitForTimeout(1500);
   await shot(page, DIR, "07-account-console");
+  await accountSecurity(page, DIR, "07");
   await page.getByRole("link", { name: /Back to/i }).first().click();
   await page.waitForURL(`${URLS.ssr}/**`);
   await shot(page, DIR, "08-back-to-app");

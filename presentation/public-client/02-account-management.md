@@ -26,12 +26,27 @@ sequenceDiagram
 
 ![Account Console](img/08-account-console.png)
 
-> Known theme issue: in the `revolve` Account Console theme, the sidebar links (*Personal info*, *Account security*, *Applications*) render white on white, so they're invisible in this screenshot. The links are there and keyboard-accessible. The fix belongs in `keycloak-theme/src/account/main.css` (nav link colour).
+**2. Account security → Signing in.** Every credential type the realm's login flow supports, with *Set up* / *Update* / *Delete*. Each *Set up* button is an Application Initiated Action (`kc_action=…`) that the console starts for itself. Credentials belong to the **user**, not to an app: the passkey listed under *Passwordless* (provider *iCloud Keychain*) was registered from the [iOS app](../mobile/02-account-management.md) and shows up here too.
 
-**2. Back to the app.** The PWA still has its own tokens in `sessionStorage`, so it's still logged in.
+![Signing in](img/08a-account-signing-in.png)
+
+**3. Account security → Device activity.** The user's Keycloak sessions, with the clients that use each one: the current browser session lists *PWA Client* and *Account Console* because both got their tokens from it. *Sign out* ends a session on the server, which also invalidates that session's refresh tokens.
+
+![Device activity](img/08b-account-device-activity.png)
+
+**4. Back to the app.** The PWA still has its own tokens in `sessionStorage`, so it's still logged in.
 
 ![Back in the PWA](img/09-back-to-app.png)
 
-What the user can do in the console: edit **Personal info**, including the multi-valued `institution` attribute declared in the realm's user profile. Under **Account security → Signing in**: change password, set up OTP / recovery codes / security key / passkey, and remove credentials. Under **Device activity**: see and sign out sessions. Under **Applications**: see granted apps. The [sign-in flows](../keycloak/03-sign-in-flows.md) page shows these screens filled in.
+What the user can do in the console:
+
+| Section | What it does |
+|---|---|
+| **Personal info** | Edit the profile, including the multi-valued `institution` attribute declared in the realm's user profile |
+| **Account security → Signing in** | Change password; set up or remove OTP, recovery codes, security key, passkey |
+| **Account security → Device activity** | See sessions and sign them out |
+| **Applications** | See the apps the user has used and the access they were granted |
+
+The [sign-in flows](../keycloak/03-sign-in-flows.md) page shows *Signing in* with every factor set up, and how each one is used at login.
 
 Next: [token storage](03-token-storage.md)

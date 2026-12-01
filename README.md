@@ -306,8 +306,6 @@ Roles `app-user` and `app-admin` are realm roles mapped into the access token un
 
 Web screenshots are reproducible: [`presentation/_capture/capture-web.ts`](presentation/_capture/README.md) (Playwright on the installed Chrome) drives a fresh stack (`docker compose down -v && docker compose up --build -d`), using Chrome's virtual authenticator for WebAuthn/passkeys and `otplib` for TOTP. Mobile screenshots are manual; see [`presentation/_capture/mobile.md`](presentation/_capture/mobile.md). Steps that can't be captured (OS biometric prompts, Keychain/Keystore contents) are explained in notes on the pages.
 
-**Known issue:** in the `revolve` Account Console theme the sidebar navigation links render white on the white sidebar (fix belongs in `keycloak-theme/src/account/main.css`).
-
 ---
 
 ## Project Structure

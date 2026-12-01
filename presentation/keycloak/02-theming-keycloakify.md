@@ -61,7 +61,19 @@ The logo is embedded as a **data URI**, because theme resource URLs contain a bu
 
 ![Account Console](../public-client/img/08-account-console.png)
 
-> ⚠️ **Known issue (visible above):** the sidebar navigation links (*Personal info*, *Account security*, *Device activity*, *Applications*) render **white on the white sidebar**: their computed colour is `rgb(255,255,255)`, and only the current item gets the brand colour. The fix belongs in `src/account/main.css`: give `.pf-v5-c-nav__link` / `.pf-v5-c-nav__section-title` a dark colour inside `.pf-v5-c-page__sidebar`. It isn't fixed in this branch.
+The sidebar shows a typical CSS-only pitfall. PatternFly 5's page sidebar is **dark by default**, so its nav uses white link text and grey hover backgrounds. Painting the sidebar white (`--pf-v5-c-page__sidebar--BackgroundColor: #fff`) left the links white on white. The theme now also resets the nav's own variables inside the sidebar:
+
+```css
+html:not(.pf-v5-theme-dark) body .pf-v5-c-page__sidebar .pf-v5-c-nav {
+  --pf-v5-c-nav__link--Color: var(--rv-text);
+  --pf-v5-c-nav__link--m-current--Color: var(--rv-primary);
+  --pf-v5-c-nav__link--hover--BackgroundColor: var(--rv-surface);
+  --pf-v5-c-nav__section-title--Color: var(--rv-primary-darker);
+  /* … */
+}
+```
+
+When you restyle PatternFly, override the component's own `--pf-v5-c-*` variables, not just the container's background.
 
 ## Build and deploy
 
