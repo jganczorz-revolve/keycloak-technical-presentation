@@ -1,0 +1,36 @@
+# Capturing the web screenshots
+
+[`capture-web.ts`](capture-web.ts) drives the running demo stack with Playwright and writes every browser screenshot into `presentation/*/img/`. Each section lives in [`sections/`](sections/).
+
+## Prerequisites
+
+- A **fresh** stack, so the realm import and test users match the docs:
+  ```bash
+  docker compose down -v && docker compose up --build -d
+  ```
+- Google Chrome installed (the script uses `channel: "chrome"`, so no Playwright browser download).
+- For the `theme` section: the Keycloakify dev server on `:5173` (`npm --prefix keycloak-theme run dev`). Without it, the dev-preview screenshots are skipped with a warning.
+
+## Run
+
+```bash
+cd presentation/_capture
+npm install
+npx tsx capture-web.ts                 # all sections, in order
+npx tsx capture-web.ts pwa ssr         # only some
+HEADED=1 npx tsx capture-web.ts flows  # watch it
+```
+
+| Section | Writes to | Notes |
+|---|---|---|
+| `pwa` | `public-client/img` | records the PKCE requests and `sessionStorage` and renders them as tables |
+| `ssr` | `private-client/img` | redirect chain, cookies, forced refresh, logout |
+| `service-account` | `service-account/img` | Express JSON responses, pretty-printed with the request line |
+| `admin` | `keycloak/img/config-*`, `flows-0*`, `service-account/img/0[23]*` | admin console as `admin/admin` |
+| `flows` | `keycloak/img/flows-1*`, `flows-2*` | deletes and re-registers `flows@demo.com`; CDP **virtual authenticator** for WebAuthn/passkeys, `otplib` for TOTP |
+| `theme` | `keycloak/img/theme-*` | Keycloakify dev server + real pages + MailHog emails (run after `flows`) |
+| `jaeger` | `otel/img` | picks traces through the Jaeger API (run last) |
+
+Images marked "rendered from captured data" are HTML tables built from data the script captured (network requests, storage, cookies), because DevTools can't be screenshotted headlessly.
+
+`.state/` (gitignored) keeps the raw captured data (request params, cookie lists, trace IDs) used for the text of the pages.

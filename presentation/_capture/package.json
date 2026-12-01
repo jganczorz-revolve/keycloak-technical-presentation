@@ -1,0 +1,13 @@
+{
+  "name": "presentation-capture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture": "tsx capture-web.ts"
+  },
+  "devDependencies": {
+    "otplib": "^12.0.1",
+    "playwright": "^1.65.1",
+    "tsx": "^4.23.15"
+  }
+}

@@ -4,13 +4,64 @@
     {
       "name": "keycloak-theme",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "keycloak-theme", "run", "dev", "--", "--port", "5173", "--strictPort"],
+      "runtimeArgs": [
+        "--prefix",
+        "keycloak-theme",
+        "run",
+        "dev",
+        "--",
+        "--port",
+        "5173",
+        "--strictPort"
+      ],
       "port": 5173
     },
     {
       "name": "mobile-metro",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "mobile", "run", "start", "--", "--port", "8081"],
+      "runtimeArgs": [
+        "--prefix",
+        "mobile",
+        "run",
+        "start",
+        "--",
+        "--port",
+        "8081"
+      ],
+      "port": 8081
+    },
+    {
+      "name": "mobile-metro-online",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "USE_OFFLINE_SESSION=false",
+        "npm",
+        "--prefix",
+        "mobile",
+        "run",
+        "start",
+        "--",
+        "--port",
+        "8081",
+        "--clear"
+      ],
+      "port": 8081
+    },
+    {
+      "name": "mobile-metro-offline",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "USE_OFFLINE_SESSION=true",
+        "npm",
+        "--prefix",
+        "mobile",
+        "run",
+        "start",
+        "--",
+        "--port",
+        "8081",
+        "--clear"
+      ],
       "port": 8081
     }
   ]
