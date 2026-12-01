@@ -400,7 +400,7 @@ Keycloak decides *what* a user may do; the API only asks.
 
 ## Phase 15 — User-Managed Access (`user-managed-access/`, realm `uma`)
 
-**Status: ✅ implemented** on branch `feature/user-managed-access` (2026-12-01).
+**Status: ✅ completed.** Merged to `main` via PR #6 on 2026-12-01.
 
 End users own resources and decide who gets access (UMA 2.0 on Keycloak Authorization Services). Story: health records.
 
