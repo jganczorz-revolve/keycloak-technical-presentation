@@ -1,4 +1,5 @@
 import { getAccessTokenSession } from "@/lib/session";
+import { ACCOUNT_URL } from "@/lib/keycloak";
 import Link from "next/link";
 
 export default async function Home() {
@@ -16,6 +17,10 @@ export default async function Home() {
           </p>
           <p>
             <Link href="/users">Trace propagation demo (SSR → Express)</Link>
+          </p>
+          <p>
+            {/* External Keycloak page, so a plain <a> rather than next/link */}
+            <a href={ACCOUNT_URL}>Manage account</a> (Keycloak Account Console)
           </p>
           <p>
             <Link href="/api/auth/logout" prefetch={false}>
