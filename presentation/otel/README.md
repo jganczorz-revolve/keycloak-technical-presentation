@@ -1,6 +1,6 @@
 # OpenTelemetry: tracing across apps and Keycloak
 
-All four apps and **Keycloak itself** export traces over OTLP/HTTP to **Jaeger** (`http://localhost:16686`, collector on `:4318`).
+The four client apps, the two authorization demo servers and **Keycloak itself** export traces over OTLP/HTTP to **Jaeger** (`http://localhost:16686`, collector on `:4318`).
 
 | Service | `service.name` | SDK | Setup |
 |---|---|---|---|
@@ -8,6 +8,8 @@ All four apps and **Keycloak itself** export traces over OTLP/HTTP to **Jaeger**
 | SSR (Next.js) | `ssr` | `sdk-node` + auto-instrumentations | [`ssr/instrumentation.ts`](../../ssr/instrumentation.ts) (Next.js instrumentation hook, Node runtime only) |
 | Express | `express` | `sdk-node` + auto-instrumentations | [`express/src/telemetry/tracing.ts`](../../express/src/telemetry/tracing.ts), imported first in `index.ts` |
 | Mobile (RN) | `mobile` | `sdk-trace-base` + a small custom OTLP JSON exporter on RN `fetch` | [`mobile/src/telemetry/tracing.ts`](../../mobile/src/telemetry/tracing.ts). The stock HTTP exporter resolves to browser APIs under Metro. Manual spans: `auth.login`, `auth.refresh`, `auth.action`, `auth.logout` |
+| Authorization Services API | `authz-server` | `sdk-node` + auto-instrumentations | [`authorization-services/server/src/telemetry/tracing.ts`](../../authorization-services/server/src/telemetry/tracing.ts). Every protected call has a Keycloak UMA `decision` child span ([traces](../authorization/03-app.md)) |
+| UMA API | `uma-server` | `sdk-node` + auto-instrumentations | [`user-managed-access/server/src/telemetry/tracing.ts`](../../user-managed-access/server/src/telemetry/tracing.ts). Introspection, Protection API and ticket calls show as Keycloak child spans ([traces](../user-managed-access/02-request-access.md)) |
 | Keycloak | `keycloak` | built in (Quarkus OTel) | `KC_TRACING_ENABLED=true`, `KC_TRACING_ENDPOINT=http://jaeger:4318`, `KC_TELEMETRY_SERVICE_NAME=keycloak` |
 
 ## The headline: one trace across SSR → Express → Keycloak
@@ -35,7 +37,7 @@ sequenceDiagram
 
 ## Other traces worth showing
 
-**Search view.** Jaeger's service dropdown lists all five services.
+**Search view.** Jaeger's service dropdown lists every traced service (`keycloak`, `pwa`, `ssr`, `express`, `mobile`, `authz-server`, `uma-server`).
 ![Jaeger search](img/01-search-ssr.png)
 
 **Keycloak's own view of a token request** (`POST /realms/{realm}/protocol/{protocol}/token`), with internal spans for client authentication, session and DB work. Handy for showing where the login time goes.

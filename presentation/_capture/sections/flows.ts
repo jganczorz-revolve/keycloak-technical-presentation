@@ -71,7 +71,12 @@ export async function flows(browser: Browser) {
 
   const ctx = await newContext(browser);
   const page = await ctx.newPage();
-  await addVirtualAuthenticator(ctx, page);
+  const { cdp, authenticatorId } = await addVirtualAuthenticator(ctx, page);
+  // With "Enable Passkeys" the username/password pages start a conditional (autofill) WebAuthn request.
+  // An auto-approving virtual authenticator would answer it at once and sign in with the passkey, so
+  // presence is off for the password logins and switched on only right before a passkey button is clicked.
+  const presence = (enabled: boolean) =>
+    cdp.send("WebAuthn.setAutomaticPresenceSimulation", { authenticatorId, enabled });
   page.on("dialog", (d) => void d.accept(d.message().toLowerCase().includes("label") ? "Demo device" : undefined));
 
   try {
@@ -134,6 +139,7 @@ export async function flows(browser: Browser) {
     await page.setViewportSize({ width: 1280, height: 800 });
 
     // ── Login: password + OTP ──────────────────────────────────────────────
+    await presence(false);
     await logout(ctx);
     await usernameStep(page);
     await shot(page, DIR, "flows-20-password-step");
@@ -162,8 +168,10 @@ export async function flows(browser: Browser) {
     await page.getByText(/Passkey|Security Key/i).first().click();
     await page.waitForLoadState("networkidle");
     await shot(page, DIR, "flows-23-webauthn-login");
+    await presence(true);
     await page.locator("#authenticateWebAuthnButton").click();
     await backInConsole(page);
+    await presence(false);
 
     // ── Login: password + recovery code ────────────────────────────────────
     await logout(ctx);
@@ -188,10 +196,24 @@ export async function flows(browser: Browser) {
     await page.getByText(/Passkey/i).first().click();
     await page.waitForLoadState("networkidle");
     await shot(page, DIR, "flows-26-passkey-login");
+    await presence(true);
+    await page.locator("#authenticateWebAuthnButton").click();
+    await backInConsole(page);
+    await presence(false);
+    await page.waitForTimeout(1000);
+    await shot(page, DIR, "flows-27-logged-in-with-passkey");
+
+    // ── Login: "Sign in with Passkey" on the username page (realm: Enable Passkeys) ──
+    await logout(ctx);
+    await page.goto(ACCOUNT);
+    await page.waitForSelector("#authenticateWebAuthnButton");
+    await page.waitForLoadState("networkidle");
+    await shot(page, DIR, "flows-28-username-passkey-button");
+    await presence(true);
     await page.locator("#authenticateWebAuthnButton").click();
     await backInConsole(page);
     await page.waitForTimeout(1000);
-    await shot(page, DIR, "flows-27-logged-in-with-passkey");
+    await shot(page, DIR, "flows-29-logged-in-from-username");
 
     saveState("flows.json", { secretLength: secret.length, recoveryCodes: codes.length });
   } catch (e) {
