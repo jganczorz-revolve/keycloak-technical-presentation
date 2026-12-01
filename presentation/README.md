@@ -13,6 +13,8 @@ flowchart LR
   MOB["Mobile app<br/>iOS + Android<br/>public client"]
   AZC["authz SPA :3003"]
   AZS["authz-server :3004<br/>resource server"]
+  UMC["UMA SPA :3005"]
+  UMS["uma-server :3006<br/>resource server"]
   KC["Keycloak :8080<br/>realm demo · theme revolve"]
   J["Jaeger :16686"]
   PWA -- Auth Code + PKCE --> KC
@@ -21,7 +23,9 @@ flowchart LR
   MOB -- system browser, PKCE --> KC
   AZC -- Auth Code + PKCE --> KC
   AZC -- /api --> AZS -- UMA decision --> KC
-  PWA & SSR & EX & MOB & AZS & KC -. OTLP .-> J
+  UMC -- "ticket → RPT, Account REST" --> KC
+  UMC -- /api --> UMS -- "PAT: resources, tickets" --> KC
+  PWA & SSR & EX & MOB & AZS & UMS & KC -. OTLP .-> J
 ```
 
 ## Clients
@@ -45,6 +49,14 @@ Who may do what, decided by Keycloak instead of role checks in code. A Vite SPA 
 2. [Configuring it in the admin console: resource server, scopes, resources, policies, permissions, Evaluate](authorization/02-admin-console.md)
 3. [The app: each user, each endpoint, traces, a live policy change](authorization/03-app.md)
 
+## User-Managed Access (UMA 2.0): the owner decides
+
+Personal data shouldn't be shared by an admin's rules. In realm `uma`, each health record is a Keycloak resource **owned by a user**. Dr Bob gets a link from Alice, is refused, **requests access**, Alice approves it in the app or the Account Console, and Bob reads the record with an RPT. Carol registers, creates her own record and shares it.
+
+1. [Concepts: owner, requesting party, PAT, permission ticket, RPT; admin-managed vs user-managed](user-managed-access/01-concepts.md)
+2. [The request flow: link → ticket → request → approve → RPT, write denied, revoke](user-managed-access/02-request-access.md)
+3. [Carol registers and creates a record (Protection API), shares it directly](user-managed-access/03-registration-new-resource.md)
+
 ## Keycloak management
 
 1. [Configuration: Docker image, realm import, admin console tour](keycloak/01-configuration.md)
@@ -66,7 +78,7 @@ Who may do what, decided by Keycloak instead of role checks in code. A Vite SPA 
 
 ## Test identities
 
-From [`realms/demo-realm.json`](../realms/demo-realm.json): `user@demo.com` and `admin@demo.com` (password `password`). The admin console uses `admin` / `admin`. The `authz` realm ([`realms/authz-realm.json`](../realms/authz-realm.json)) has `viewer@`, `editor@`, `support@` and `admin@demo.com` (password `password`). The capture script registers `flows@demo.com` to demonstrate every authenticator.
+From [`realms/demo-realm.json`](../realms/demo-realm.json): `user@demo.com` and `admin@demo.com` (password `password`). The admin console uses `admin` / `admin`. The `authz` realm ([`realms/authz-realm.json`](../realms/authz-realm.json)) has `viewer@`, `editor@`, `support@` and `admin@demo.com` (password `password`). The `uma` realm ([`realms/uma-realm.json`](../realms/uma-realm.json)) has `alice@` and `bob@demo.com` (password `password`); the capture script registers `carol@demo.com`. The capture script registers `flows@demo.com` to demonstrate every authenticator.
 
 ## Regenerating the screenshots
 

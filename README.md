@@ -1,6 +1,6 @@
 # Keycloak OAuth 2.0 / OIDC Demo
 
-Four OAuth 2.0 / OIDC authentication patterns against Keycloak 26, plus a Keycloak Authorization Services demo, fully containerized, with OpenTelemetry tracing across all apps.
+Four OAuth 2.0 / OIDC authentication patterns against Keycloak 26, plus Keycloak Authorization Services and User-Managed Access (UMA 2.0) demos, fully containerized, with OpenTelemetry tracing across all apps.
 
 ---
 
@@ -13,6 +13,7 @@ Four OAuth 2.0 / OIDC authentication patterns against Keycloak 26, plus a Keyclo
 | `express/` | Express 4 | Client Credentials | Confidential (service account) | `openid-client` |
 | `mobile/` | Expo SDK 58 / React Native 0.88 (Android + iOS) | Authorization Code + PKCE + offline tokens | Public | `expo-auth-session` + `expo-secure-store` |
 | `authorization-services/` | React 18 + Vite SPA, Express 4 API (realm `authz`) | Authorization Code + PKCE, then UMA grant for permission decisions | Public SPA + confidential resource server | `react-oidc-context`, Keycloak Authorization Services |
+| `user-managed-access/` | React 18 + Vite SPA, Express 4 API (realm `uma`) | Authorization Code + PKCE, then permission ticket → RPT (UMA 2.0) | Public SPA + confidential resource server | `react-oidc-context`, Keycloak Protection API + Account REST API |
 
 ```
 Browser  ──►  PWA (:3000)     ──►  Keycloak (:8080)  ◄──  PostgreSQL (:5432)
@@ -23,6 +24,9 @@ Browser  ──►  SSR (:3001)     ──►  Keycloak           │
 Emulator ──►  Mobile (expo run:android)  ──►  Keycloak (localhost via adb reverse)
 
 Browser  ──►  authz SPA (:3003) ──/api──►  authz-server (:3004)  ──UMA decision──►  Keycloak (realm authz)
+
+Browser  ──►  UMA SPA (:3005)   ──/api──►  uma-server (:3006)    ──PAT: resources, tickets──►  Keycloak (realm uma)
+           └── ticket → RPT, Account REST (owner) ──────────────────────────────────►  Keycloak (realm uma)
 ```
 
 All four apps export traces to Jaeger. The SSR → Express call demonstrates W3C `traceparent` propagation as a single connected trace.
@@ -57,6 +61,8 @@ Keycloak imports the realm on first startup — allow ~90 s for the healthcheck 
 | Express API | http://localhost:3002/protected (needs `Authorization: Bearer`) |
 | Authorization demo SPA | http://localhost:3003 |
 | Authorization demo API | http://localhost:3004/api/public/info (others need `Authorization: Bearer`) |
+| UMA demo SPA (health records) | http://localhost:3005 |
+| UMA demo API | http://localhost:3006/api/records (needs `Authorization: Bearer`) |
 | Keycloak Admin | http://localhost:8080 |
 | MailHog | http://localhost:8025 |
 | Jaeger UI | http://localhost:16686 |
@@ -78,6 +84,13 @@ Realm `authz` (Authorization Services demo, [`realms/authz-realm.json`](realms/a
 | editor@demo.com | `editor` | `user:read`, `user:write` |
 | support@demo.com | `support` | `user:read`, `user:write`, `admin:read` |
 | admin@demo.com | `administrator` | `admin:read`, `admin:write` |
+
+Realm `uma` (User-Managed Access demo, [`realms/uma-realm.json`](realms/uma-realm.json)), password `password`; self-registration is on:
+
+| Email | Owns (seeded by `uma-server`) |
+|-------|-------------------------------|
+| alice@demo.com | *Blood test results 2026*, *Vaccination record* |
+| bob@demo.com | *Bob's allergy list* |
 
 Keycloak admin console: `admin` / `admin`
 
@@ -204,6 +217,16 @@ After a passkey sign-in, Chrome shows a small "Open OAuth2 Demo — Mobile?" bar
 | `GET /api/user/notes` / `POST /api/user/notes` | `user:read` / `user:write` |
 | `GET /api/admin/settings` / `PUT /api/admin/settings` | `admin:read` / `admin:write` |
 | `GET /api/permissions` | a token; returns what Keycloak grants (`response_mode=permissions`) |
+
+### User-Managed Access — the owner decides
+
+`user-managed-access/client` (SPA, `:3005`, public client `uma-client`) and `user-managed-access/server` (`:3006`, resource server `uma-api`) in realm `uma`. Each health record is a Keycloak **resource owned by a user** (`ownerManagedAccess: true`), registered by the server through the Protection API with a PAT. Anyone but the owner gets `401` + `WWW-Authenticate: UMA … ticket="…"`; the SPA exchanges the ticket at the token endpoint for an **RPT**, or files an access request (`submit_request=true`). Owners approve, share and revoke with their own token through the Account REST API (in the app) or the Account Console → *Resources*. New users can register and create records. Details: [presentation/user-managed-access/](presentation/user-managed-access/01-concepts.md).
+
+| Route | Requires |
+|-------|----------|
+| `GET /api/records` | a token; returns my records and the ones I hold a permission ticket for |
+| `POST /api/records` | a token; creates a record owned by the caller and registers it in Keycloak |
+| `GET /api/records/:id` / `POST /api/records/:id/notes` | owner, or an RPT with `read` / `write` on that record; otherwise `401` + ticket |
 
 ---
 

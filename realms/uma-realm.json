@@ -1,0 +1,127 @@
+{
+  "realm": "uma",
+  "displayName": "User-Managed Access Demo",
+  "enabled": true,
+  "loginTheme": "revolve",
+  "accountTheme": "revolve",
+  "userManagedAccessAllowed": true,
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "verifyEmail": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "clients": [
+    {
+      "clientId": "uma-client",
+      "name": "Health records SPA",
+      "description": "Public client for the user-managed-access React SPA: Authorization Code + PKCE, exchanges permission tickets for RPTs",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "protocol": "openid-connect",
+      "redirectUris": [
+        "http://localhost:3005/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3005"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:3005/*"
+      }
+    },
+    {
+      "clientId": "uma-api",
+      "name": "Health records API (resource server)",
+      "description": "Resource server for user-managed-access/server. Records are registered at runtime through the Protection API, owned by users",
+      "enabled": true,
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": true,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "uma-api-secret",
+      "protocol": "openid-connect",
+      "redirectUris": [],
+      "webOrigins": [],
+      "authorizationSettings": {
+        "allowRemoteResourceManagement": true,
+        "policyEnforcementMode": "ENFORCING",
+        "decisionStrategy": "UNANIMOUS",
+        "scopes": [
+          {
+            "name": "read",
+            "displayName": "Read the record"
+          },
+          {
+            "name": "write",
+            "displayName": "Add notes to the record"
+          }
+        ],
+        "resources": [],
+        "policies": []
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "alice@demo.com",
+      "email": "alice@demo.com",
+      "firstName": "Alice",
+      "lastName": "Patient",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-uma"
+      ]
+    },
+    {
+      "username": "bob@demo.com",
+      "email": "bob@demo.com",
+      "firstName": "Bob",
+      "lastName": "Doctor",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "password",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-uma"
+      ]
+    },
+    {
+      "username": "service-account-uma-api",
+      "enabled": true,
+      "serviceAccountClientId": "uma-api",
+      "realmRoles": [
+        "default-roles-uma"
+      ],
+      "clientRoles": {
+        "uma-api": [
+          "uma_protection"
+        ]
+      }
+    }
+  ]
+}

@@ -22,6 +22,7 @@ const SECTIONS: Record<string, Section> = {
   flows: load("flows", "flows"), // registers flows@demo.com; enrolls OTP / WebAuthn / passkey / recovery codes
   theme: load("theme", "theme"), // after flows: emails and the OTP page exist by then
   authz: load("authz", "authz"), // realm authz: admin console Authorization tab + the SPA per user
+  uma: load("uma", "uma"), // realm uma: request/approve/revoke between Alice and Bob, Carol registers
   jaeger: load("jaeger", "jaeger"), // last: traces from everything above
 };
 
