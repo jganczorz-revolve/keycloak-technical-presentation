@@ -412,6 +412,8 @@ End users own resources and decide who gets access (UMA 2.0 on Keycloak Authoriz
 
 ## Phase 16 — Passkeys in the default login forms (realm `demo`)
 
+**Status: ✅ completed.** Merged to `main` via PR #7 on 2026-12-01 (together with the mobile telemetry fixes).
+
 - **Realm:** `webAuthnPolicyPasswordlessPasskeysEnabled: true` (*Authentication → Policies → Webauthn Passwordless Policy → Enable Passkeys*; Keycloak 26.3 preview, supported since 26.4; the `PASSKEYS` feature is on by default in 26.5). The username and password pages get *Sign in with Passkey* (modal UI) and `autocomplete="username webauthn"` (conditional UI). The custom `browser-passkeys` flow is unchanged: a passkey from the username page skips the password and, via `Condition - credential`, the second factor.
 - **Theme:** no change. Keycloakify 11.16 renders `enableWebAuthnConditionalUI` in `LoginUsername` / `LoginPassword` and loads Keycloak's `passkeysConditionalAuth.js` / `webauthnAuthenticate.js` from the theme resources.
 - **Presentation:** `mobile/01-login-flow.md` → *Passkeys in the login form* (new iOS 25–27 and Android 13 shots, the before/after table, UX remarks; old 21–24 kept as "before"); iOS 03–04 retaken. `keycloak/03-sign-in-flows.md` step 5 (`flows-28`, `flows-29`, captured by `sections/flows.ts`).
