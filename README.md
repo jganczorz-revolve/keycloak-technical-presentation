@@ -51,7 +51,7 @@ Keycloak imports the realm on first startup — allow ~90 s for the healthcheck 
 |---------|-----|
 | PWA | http://localhost:3000 |
 | SSR | http://localhost:3001 |
-| Express API | http://localhost:3002/protected |
+| Express API | http://localhost:3002/protected (needs `Authorization: Bearer`) |
 | Keycloak Admin | http://localhost:8080 |
 | MailHog | http://localhost:8025 |
 | Jaeger UI | http://localhost:16686 |
@@ -101,11 +101,14 @@ The `/users` page calls the Express API server-side, injecting a W3C `traceparen
 
 ### Express — Client Credentials
 
-Confidential client `express-client`, no user context — the subject is Keycloak's service account. `ServiceAccountClient` fetches and caches the token until expiry, then re-fetches automatically.
+Confidential client `express-client`, no user context — the subject is Keycloak's service account. `ServiceAccountClient` fetches and caches the token until expiry, then re-fetches automatically (used for the Admin API calls).
+
+Express is also a **resource server**: `/protected` and `/protected/jwks` validate the **caller's** `Authorization: Bearer` token in two different ways (see [presentation/service-account/04-token-validation.md](presentation/service-account/04-token-validation.md)). Both expect the public issuer `http://localhost:8080/realms/demo` (`KEYCLOAK_PUBLIC_URL`).
 
 | Route | Description |
 |-------|-------------|
-| `GET /protected` | Returns the decoded access token |
+| `GET /protected` | Validates the caller's bearer token **remotely** via Keycloak token introspection (every request; `401` if missing, inactive or not an access token) |
+| `GET /protected/jwks` | Validates the caller's bearer token **locally**: RS256 signature against Keycloak's JWKS (`/certs`, cached), plus `iss`, `exp`, `typ` (`jose`) |
 | `GET /protected/users` | Lists realm users via the [`users-sorted`](#keycloak-extension-sorted-user-list) extension. Forwards every built-in filter plus `sort` (e.g. `?sort=-createdTimestamp&briefRepresentation=true`) |
 | `GET /protected/users/count` | Number of users matching the same filters |
 

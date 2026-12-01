@@ -41,4 +41,4 @@ Talking points:
 - **Fine-grained:** the same endpoint honours Keycloak's admin permission checks and user-profile attribute visibility, because it delegates instead of querying the DB.
 - The SSR `/users` page ([private client](../private-client/02-account-management.md)) uses this service-to-service path. The logged-in user never needs admin rights.
 
-Next: [token storage](03-token-storage.md)
+Next: [token storage](03-token-storage.md) · [token validation: introspection vs JWKS](04-token-validation.md)

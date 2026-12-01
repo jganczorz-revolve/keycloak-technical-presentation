@@ -43,11 +43,4 @@ export class ServiceAccountClient {
 
     return this.tokenSet.access_token!;
   }
-
-  /** Returns the decoded claims of the current token for inspection. */
-  getClaims(): Record<string, unknown> | null {
-    if (!this.tokenSet?.access_token) return null;
-    const payload = this.tokenSet.access_token.split(".")[1];
-    return JSON.parse(Buffer.from(payload, "base64url").toString("utf-8"));
-  }
 }

@@ -49,6 +49,9 @@ keycloak-technical-presentation/
 │   └── src/
 │       ├── index.ts
 │       ├── auth/ServiceAccountClient.ts
+│       ├── auth/IntrospectionValidator.ts   (Phase 13)
+│       ├── auth/JwksTokenVerifier.ts        (Phase 13)
+│       ├── auth/bearer.ts                   (Phase 13)
 │       ├── routes/protected.ts
 │       └── telemetry/tracing.ts
 ├── mobile/                            (Phase 6)
@@ -364,6 +367,17 @@ Markdown pages illustrated with screenshots from the running stack; a note repla
   - Mobile is manual: `ios-shot.sh` (`simctl io screenshot`), `android-shot.sh` (`adb screencap`, refuses while non-demo e-mails are on screen), `android-ui.sh`; checklist in `mobile.md`. Clean status bars via `simctl status_bar` / SystemUI demo mode; simulated Face ID for iOS passkeys.
 - **Not captured by design:** Android passkey / biometric prompts (owner's Google account, FLAG_SECURE), Keychain / Keystore contents.
 
+## Phase 13 — Express as a resource server: introspection vs JWKS
+
+Express validates the **caller's** `Authorization: Bearer` token in two interchangeable ways, so they can be compared on the same token. `/protected/users*` still uses Express's own client_credentials token for the Admin API.
+
+- **`GET /protected`, remote:** `IntrospectionValidator` → `POST {internal}/realms/demo/protocol/openid-connect/token/introspect` with Express's client ID and secret. Accepts only `active: true` **and** `typ: Bearer` (Keycloak reports ID tokens as active too). Sends `Forwarded: host=localhost:8080;proto=http` so Keycloak accepts tokens with the public issuer.
+- **`GET /protected/jwks`, local:** `JwksTokenVerifier` (`jose` v5, `createRemoteJWKSet` on `{internal}/…/certs`, cooldown 30 s, max age 10 min) → `jwtVerify` with `issuer = KEYCLOAK_PUBLIC_URL/realms/demo`, `algorithms: ["RS256"]`, 5 s clock tolerance, then `typ === "Bearer"`. No `aud` check (documented as what production should add).
+- Both return `401` + `WWW-Authenticate: Bearer` (missing / rejected), and `durationMs`. JWKS fetch timeout/invalid → `503`.
+- **Config:** `KEYCLOAK_PUBLIC_URL: http://localhost:8080` on the `express` service.
+- **Presentation:** `presentation/service-account/04-token-validation.md`: diagrams, code, the rejection matrix (missing / tampered / ID token / expired), a **revocation demo** (PWA logout, then the same token: introspection `401 inactive`, JWKS still `200`), Jaeger cold/warm traces (`otel/img/08-…`, `09-…`), measured latency, a comparison table, and when to use which.
+- **Capture:** `sections/service-account.ts` sends tokens via `setExtraHTTPHeaders` (client_credentials token for `01`, PWA user token for `08`–`14`). `sections/jaeger.ts` adds the JWKS cold/warm traces; the `/protected` pick skips traces with a grant or error span.
+
 ---
 
 ## Key Risks / Mitigations
@@ -382,7 +396,7 @@ Markdown pages illustrated with screenshots from the running stack; a note repla
 1. `docker-compose up` → Keycloak admin (`http://localhost:8080`) → realm `demo` with 4 clients, 2 users
 2. PWA `http://localhost:3000` → login → profile with roles → Jaeger traces under `pwa`
 3. SSR `http://localhost:3001` → login → inspect cookies in DevTools → refresh → logout
-4. Express `http://localhost:3002/protected` → token in response → Jaeger traces under `express`
+4. Express: get a token (client_credentials curl or PWA), then `curl -H "Authorization: Bearer $T" localhost:3002/protected` and `…/protected/jwks` → both 200; no token → 401; after PWA logout, introspection 401 but JWKS still 200
 5. Mobile emulator → `expo run:android` → login via system browser → callback → profile
 6. Jaeger `http://localhost:16686` → SSR → Express connected trace as single span tree
 7. Express `http://localhost:3002/protected/users?sort=-createdTimestamp&briefRepresentation=true` → users newest first; `?sort=bogus` → `400`

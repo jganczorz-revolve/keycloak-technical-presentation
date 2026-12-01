@@ -25,7 +25,7 @@ HEADED=1 npx tsx capture-web.ts flows  # watch it
 |---|---|---|
 | `pwa` | `public-client/img` | records the PKCE requests and `sessionStorage` and renders them as tables |
 | `ssr` | `private-client/img` | redirect chain, cookies, forced refresh, logout |
-| `service-account` | `service-account/img` | Express JSON responses, pretty-printed with the request line |
+| `service-account` | `service-account/img` | Express JSON responses, pretty-printed with the request line and `Authorization` header. Logs `user@demo.com` into the PWA for a user token (validated by `/protected` and `/protected/jwks`), then logs out for the revocation shots |
 | `admin` | `keycloak/img/config-*`, `flows-0*`, `service-account/img/0[23]*` | admin console as `admin/admin` |
 | `flows` | `keycloak/img/flows-1*`, `flows-2*` | deletes and re-registers `flows@demo.com`; CDP **virtual authenticator** for WebAuthn/passkeys, `otplib` for TOTP |
 | `theme` | `keycloak/img/theme-*` | Keycloakify dev server + real pages + MailHog emails (run after `flows`) |

@@ -1,57 +1,107 @@
 import { Router, Request, Response } from "express";
+import { errors } from "jose";
 import { ServiceAccountClient } from "../auth/ServiceAccountClient";
+import { IntrospectionValidator } from "../auth/IntrospectionValidator";
+import { JwksTokenVerifier } from "../auth/JwksTokenVerifier";
+import { bearerToken, unauthorized } from "../auth/bearer";
 
-export function createProtectedRouter(client: ServiceAccountClient): Router {
+export function createProtectedRouter(
+  client: ServiceAccountClient,
+  introspection: IntrospectionValidator,
+  jwks: JwksTokenVerifier
+): Router {
   const router = Router();
 
   /**
-   * GET /protected
+   * GET /protected: validates the caller's bearer token REMOTELY (token introspection).
    *
-   * Demonstrates the Client Credentials flow:
-   * 1. Obtain a service account access token (cached until expiry)
-   * 2. Call the Keycloak token introspection endpoint with that token
-   * 3. Return the token claims and introspection result
-   *
-   * This proves the token is valid without requiring extra admin permissions.
+   * Express asks Keycloak `POST …/token/introspect` on every request, authenticating with its own
+   * client ID + secret. Keycloak's answer is authoritative and current (revocation, logout and
+   * disabled users show up immediately), at the price of one network round-trip per request.
    */
   router.get("/", async (req: Request, res: Response) => {
+    const token = bearerToken(req);
+    if (!token) {
+      unauthorized(res, { error: "missing bearer token", hint: "send Authorization: Bearer <access token>" }, false);
+      return;
+    }
     try {
-      const token = await client.getAccessToken();
-      const claims = client.getClaims();
+      const started = performance.now();
+      const result = await introspection.validate(token);
+      const durationMs = Math.round((performance.now() - started) * 10) / 10;
 
-      const keycloakBase = process.env.KEYCLOAK_INTERNAL_URL!;
-      const realm = process.env.KEYCLOAK_REALM!;
-      const clientId = process.env.KEYCLOAK_CLIENT_ID!;
-      const clientSecret = process.env.KEYCLOAK_CLIENT_SECRET!;
-
-      // Introspect the token — demonstrates authenticated service-to-service call
-      const introspectResponse = await fetch(
-        `${keycloakBase}/realms/${realm}/protocol/openid-connect/token/introspect`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
-          body: new URLSearchParams({
-            token,
-            client_id: clientId,
-            client_secret: clientSecret,
-          }),
-        }
-      );
-
-      const introspection = await introspectResponse.json();
-
+      if (!result.active) {
+        unauthorized(res, { error: "token inactive", validation: "remote (introspection)", introspection: result, durationMs }, true);
+        return;
+      }
+      // Keycloak also reports ID tokens as active: only accept access tokens.
+      if (result.typ !== "Bearer") {
+        unauthorized(res, { error: `not an access token (typ: ${result.typ})`, validation: "remote (introspection)", durationMs }, true);
+        return;
+      }
       res.json({
-        message: "Service account token obtained via Client Credentials grant",
-        tokenClaims: {
-          sub: claims?.sub,
-          iss: claims?.iss,
-          azp: claims?.azp,
-          scope: claims?.scope,
-          exp: claims?.exp,
-        },
-        introspection,
+        message: "Access token accepted: Keycloak says it is active",
+        validation: "remote (introspection)",
+        introspection: result,
+        durationMs,
       });
     } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      res.status(500).json({ error: message });
+    }
+  });
+
+  /**
+   * GET /protected/jwks: validates the caller's bearer token LOCALLY (JWT signature + claims).
+   *
+   * Express verifies the signature with Keycloak's public keys from the JWKS endpoint (fetched
+   * once, then cached) and checks iss / exp / alg / typ itself. No credentials and, after the first
+   * request, no call to Keycloak at all; but it can't see revocation before `exp`.
+   */
+  router.get("/jwks", async (req: Request, res: Response) => {
+    const token = bearerToken(req);
+    if (!token) {
+      unauthorized(res, { error: "missing bearer token", hint: "send Authorization: Bearer <access token>" }, false);
+      return;
+    }
+    const started = performance.now();
+    try {
+      const { payload, protectedHeader } = await jwks.verify(token);
+      const durationMs = Math.round((performance.now() - started) * 10) / 10;
+      res.json({
+        message: "Access token accepted: signature and claims verified locally",
+        validation: "local (JWKS)",
+        jwksUri: jwks.jwksUri,
+        header: { alg: protectedHeader.alg, kid: protectedHeader.kid, typ: protectedHeader.typ },
+        claims: {
+          sub: payload.sub,
+          iss: payload.iss,
+          azp: payload.azp,
+          aud: payload.aud,
+          scope: payload.scope,
+          realm_access: payload.realm_access,
+          iat: payload.iat,
+          exp: payload.exp,
+        },
+        checks: [
+          `signature: RS256, key "${protectedHeader.kid}" from the JWKS`,
+          `iss = ${payload.iss}`,
+          `exp in the future (${new Date(payload.exp! * 1000).toISOString()})`,
+          "typ = Bearer (not an ID or refresh token)",
+        ],
+        durationMs,
+      });
+    } catch (err) {
+      // JWKS unreachable / malformed is our problem (503), not the caller's.
+      if (err instanceof errors.JWKSTimeout || err instanceof errors.JWKSInvalid) {
+        res.status(503).json({ error: err.message, code: err.code });
+        return;
+      }
+      if (err instanceof errors.JOSEError) {
+        const durationMs = Math.round((performance.now() - started) * 10) / 10;
+        unauthorized(res, { error: err.message, code: err.code, validation: "local (JWKS)", durationMs }, true);
+        return;
+      }
       const message = err instanceof Error ? err.message : String(err);
       res.status(500).json({ error: message });
     }
