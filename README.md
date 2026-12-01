@@ -286,6 +286,8 @@ The realm is auto-imported from [`realms/demo-realm.json`](realms/demo-realm.jso
 | `express-client` | confidential | Client Credentials |
 | `mobile-client` | public | Authorization Code + PKCE |
 
+**User profile:** besides the built-in fields, the realm declares a multi-valued `institution` attribute that both admins and the user can view and edit (Account Console → Personal info). `user@demo.com` has `Institution A`; `admin@demo.com` has `Institution A` and `Institution B`. Filter with `q`, quoting values that contain spaces: `GET /admin/realms/demo/users?q=institution:"Institution A"` (exact, case-insensitive; add `exact=false` for a substring match). The declaration lives in `components` → `org.keycloak.userprofile.UserProfileProvider` in the realm file.
+
 Roles `app-user` and `app-admin` are realm roles mapped into the access token under `realm_access.roles` by Keycloak's built-in `roles` client scope. The realm defines no custom client scopes, so Keycloak creates its standard ones (`profile`, `email`, `roles`, `offline_access`, …), which the Account Console needs. Access token lifespan is 300 s (demonstrates the refresh flow).
 
 ---

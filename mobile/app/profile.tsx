@@ -26,10 +26,17 @@ type TopLevel = (typeof TOP_LEVEL)[number];
 const isTopLevel = (name: string): name is TopLevel =>
   (TOP_LEVEL as readonly string[]).includes(name);
 
-function readValue(profile: AccountProfile, name: string): string {
-  if (isTopLevel(name)) return profile[name] ?? "";
-  return profile.attributes?.[name]?.[0] ?? "";
+/**
+ * Form state keeps every attribute as a list: single-valued fields use the
+ * first entry, multi-valued ones (e.g. `institution`) one input per entry.
+ * There is always at least one entry, so an empty attribute still shows an input.
+ */
+function readValues(profile: AccountProfile, name: string): string[] {
+  const stored = isTopLevel(name) ? [profile[name] ?? ""] : profile.attributes?.[name] ?? [];
+  return stored.length > 0 ? stored : [""];
 }
+
+const nonBlank = (values: string[] | undefined) => (values ?? []).filter((v) => v.trim() !== "");
 
 /**
  * Profile screen: reads and updates the user's profile through the Account
@@ -43,7 +50,7 @@ export default function ProfileScreen() {
   const { getProfile, updateProfile } = useAccountApi();
 
   const [profile, setProfile] = useState<AccountProfile | null>(null);
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string[]>>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -55,7 +62,7 @@ export default function ProfileScreen() {
       const p = await getProfile();
       setProfile(p);
       const attrs = p.userProfileMetadata?.attributes ?? [];
-      setValues(Object.fromEntries(attrs.map((a) => [a.name, readValue(p, a.name)])));
+      setValues(Object.fromEntries(attrs.map((a) => [a.name, readValues(p, a.name)])));
       setFieldErrors({});
     } catch (e) {
       setMessage({ kind: "error", text: e instanceof Error ? e.message : "Failed to load profile" });
@@ -80,9 +87,11 @@ export default function ProfileScreen() {
     const updated: AccountProfile = { ...profile, attributes: { ...(profile.attributes ?? {}) } };
     for (const attr of attrs) {
       if (attr.readOnly) continue;
-      const value = values[attr.name] ?? "";
-      if (isTopLevel(attr.name)) updated[attr.name] = value;
-      else updated.attributes![attr.name] = value ? [value] : [];
+      const entered = values[attr.name] ?? [];
+      if (isTopLevel(attr.name)) updated[attr.name] = entered[0] ?? "";
+      // Send every value back: writing only the first would delete the others
+      else if (attr.multivalued) updated.attributes![attr.name] = nonBlank(entered);
+      else updated.attributes![attr.name] = nonBlank(entered).slice(0, 1);
     }
 
     try {
@@ -120,6 +129,20 @@ export default function ProfileScreen() {
 
   const attributes: UserProfileAttributeMetadata[] = profile?.userProfileMetadata?.attributes ?? [];
 
+  const setValueAt = (name: string, index: number, text: string) =>
+    setValues((v) => {
+      const list = [...(v[name] ?? [""])];
+      list[index] = text;
+      return { ...v, [name]: list };
+    });
+  const addValue = (name: string) => setValues((v) => ({ ...v, [name]: [...(v[name] ?? []), ""] }));
+  // Removing the last entry leaves one empty input rather than none
+  const removeValue = (name: string, index: number) =>
+    setValues((v) => {
+      const list = (v[name] ?? []).filter((_, i) => i !== index);
+      return { ...v, [name]: list.length > 0 ? list : [""] };
+    });
+
   return (
     <ScrollView
       contentContainerStyle={styles.container}
@@ -151,14 +174,40 @@ export default function ProfileScreen() {
                 </Text>
               )}
             </View>
-            <TextInput
-              style={[styles.input, attr.readOnly && styles.inputReadOnly, fieldErrors[attr.name] && styles.inputError]}
-              value={values[attr.name] ?? ""}
-              editable={!attr.readOnly && !saving}
-              autoCapitalize={attr.name === "email" || attr.name === "username" ? "none" : "words"}
-              keyboardType={attr.name === "email" ? "email-address" : "default"}
-              onChangeText={(text) => setValues((v) => ({ ...v, [attr.name]: text }))}
-            />
+            {(attr.multivalued ? values[attr.name] ?? [""] : [values[attr.name]?.[0] ?? ""]).map((value, index, list) => (
+              <View key={index} style={[styles.valueRow, index > 0 && styles.valueRowGap]}>
+                <TextInput
+                  style={[
+                    styles.input,
+                    styles.valueInput,
+                    attr.readOnly && styles.inputReadOnly,
+                    fieldErrors[attr.name] && styles.inputError,
+                  ]}
+                  value={value}
+                  editable={!attr.readOnly && !saving}
+                  autoCapitalize={attr.name === "email" || attr.name === "username" ? "none" : "words"}
+                  keyboardType={attr.name === "email" ? "email-address" : "default"}
+                  accessibilityLabel={attr.multivalued ? `${label(attr.displayName ?? attr.name)} ${index + 1}` : undefined}
+                  onChangeText={(text) => setValueAt(attr.name, index, text)}
+                />
+                {attr.multivalued && !attr.readOnly && (list.length > 1 || value !== "") && (
+                  <Pressable
+                    style={styles.removeButton}
+                    onPress={() => removeValue(attr.name, index)}
+                    disabled={saving}
+                    accessibilityLabel={`Remove ${value || "empty value"}`}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.removeText}>−</Text>
+                  </Pressable>
+                )}
+              </View>
+            ))}
+            {attr.multivalued && !attr.readOnly && (
+              <Pressable onPress={() => addValue(attr.name)} disabled={saving}>
+                <Text style={styles.addLink}>+ Add {label(attr.displayName ?? attr.name)}</Text>
+              </Pressable>
+            )}
             {fieldErrors[attr.name] && <Text style={styles.errorText}>{fieldErrors[attr.name]}</Text>}
           </View>
         ))
@@ -191,6 +240,12 @@ const styles = StyleSheet.create({
   badgeWarn: { backgroundColor: "#fdf0d5", color: "#8a5a00" },
   input: { borderWidth: 1, borderColor: "#ccc", borderRadius: 6, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: "#222" },
   inputReadOnly: { backgroundColor: "#f2f2f2", color: "#777" },
+  valueRow: { flexDirection: "row", alignItems: "center" },
+  valueRowGap: { marginTop: 8 },
+  valueInput: { flex: 1 },
+  removeButton: { marginLeft: 8, width: 32, height: 32, borderRadius: 16, backgroundColor: "#eee", alignItems: "center", justifyContent: "center" },
+  removeText: { fontSize: 20, lineHeight: 22, color: "#555" },
+  addLink: { color: "#0066cc", fontSize: 14, marginTop: 8 },
   inputError: { borderColor: "#cc0000" },
   errorText: { color: "#cc0000", fontSize: 12, marginTop: 4 },
   banner: { padding: 12, borderRadius: 6, marginBottom: 16 },
