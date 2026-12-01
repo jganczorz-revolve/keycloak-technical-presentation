@@ -14,7 +14,8 @@ keycloak-technical-presentation/
 ├── docker-compose.yml                 (extend)
 ├── realms/
 │   ├── demo-realm.json                (Phase 1)
-│   └── authz-realm.json               (Phase 14)
+│   ├── authz-realm.json               (Phase 14)
+│   └── uma-realm.json                 (Phase 15)
 ├── pwa/                               (Phase 4)
 │   ├── Dockerfile
 │   ├── nginx.conf
@@ -70,6 +71,9 @@ keycloak-technical-presentation/
 ├── authorization-services/            (Phase 14)
 │   ├── server/   (Express: KeycloakAuthz.ts, requirePermission.ts, routes/api.ts)
 │   └── client/   (Vite + react-oidc-context, nginx /api proxy)
+├── user-managed-access/               (Phase 15)
+│   ├── server/   (Express: ProtectionApi.ts, TokenIntrospector.ts, umaProtect.ts, store.ts, routes/api.ts)
+│   └── client/   (Vite + react-oidc-context: uma.ts ticket → RPT, account.ts Account REST, nginx /api proxy)
 └── keycloak-extension/                (Phase 11)
     ├── pom.xml
     └── src/
@@ -394,6 +398,18 @@ Keycloak decides *what* a user may do; the API only asks.
 - **Client** (`:3003`): PWA-style login; nginx proxies `/api/` → `authz-server:3000` (Vite dev proxies to `:3004`), so no CORS. One page: token roles, Keycloak-granted permission chips, endpoint table with *Call all*.
 - **Presentation:** `presentation/authorization/` (01 concepts + UMA flow + RPT trade-off, 02 admin console walkthrough with Evaluate, 03 app per user + traces + live policy change). Capture section `authz`.
 
+## Phase 15 — User-Managed Access (`user-managed-access/`, realm `uma`)
+
+**Status: ✅ implemented** on branch `feature/user-managed-access` (2026-12-01).
+
+End users own resources and decide who gets access (UMA 2.0 on Keycloak Authorization Services). Story: health records.
+
+- **Realm `uma`** (`realms/uma-realm.json`): `userManagedAccessAllowed: true` (Account Console → Resources), `registrationAllowed` + `registrationEmailAsUsername`, no email verification, `revolve` login + account themes. Users `alice@` (owns *Blood test results 2026*, *Vaccination record*) and `bob@demo.com` (owns *Bob's allergy list*) / `password`; `carol@demo.com` is registered live (capture password in `_capture/lib.ts`).
+- **Clients:** `uma-client` (public, PKCE, `http://localhost:3005/*`, web origin for the browser → token endpoint / Account REST calls); `uma-api` = resource server (confidential `uma-api-secret`, service account with `uma_protection`, `allowRemoteResourceManagement: true`, ENFORCING, scopes `read`/`write`, **no resources, no policies**).
+- **Server** (`:3006`): PAT (client_credentials) → Protection API: registers records as resources owned by users (`owner` = username or id, `ownerManagedAccess: true`, URI `/api/records/<random id>`), creates permission tickets, lists the caller's tickets. Token check = introspection (access token or RPT; RPT permissions read from `authorization.permissions` after Keycloak says active). `umaProtect(scope)`: owner → allow (Keycloak does **not** grant owners implicitly), RPT with `rsid#scope` → allow, else `401 WWW-Authenticate: UMA realm, as_uri, ticket` + `{ ticket, record: { title, owner } }`. `GET /api/records` = my records + records I hold a ticket for (never the full list); `POST /api/records` creates + registers. Seeds synced at startup (idempotent; matched by URI, then name + owner). In-memory content; `X-Uma-Step` header; OTel `uma-server`.
+- **Client** (`:3005`): ticket exchange from the browser (`submit_request=false`, `rpt=` to upgrade); *Request* = `submit_request=true` → `403 request_submitted`. Owner panel via Account REST API with the owner's token (`…/permissions/requests`, `…/permissions`, `PUT …/permissions [{username, scopes}]` = approve / share / deny / revoke). Record links (`/?record=<id>`, kept across login in `sessionStorage`), RPT card, protocol step log, *Register* (`prompt=create`).
+- **Presentation:** `presentation/user-managed-access/` (01 concepts + flow + RPT trade-off, 02 request/approve/write-denied/revoke, 03 registration + new resource + admin view). Capture section `uma`.
+
 ---
 
 ## Key Risks / Mitigations
@@ -416,4 +432,5 @@ Keycloak decides *what* a user may do; the API only asks.
 5. Mobile emulator → `expo run:android` → login via system browser → callback → profile
 6. Jaeger `http://localhost:16686` → SSR → Express connected trace as single span tree
 7. Express `http://localhost:3002/protected/users?sort=-createdTimestamp&briefRepresentation=true` → users newest first; `?sort=bogus` → `400`
+9. UMA demo `http://localhost:3005`: Bob opens Alice's record link → locked → *Request read*; Alice approves (app or Account Console → Resources); Bob reads with an RPT; Carol registers, creates a record (appears in admin console `uma-api` → Authorization → Resources, owner carol) and shares it with Bob
 8. Authorization demo `http://localhost:3003`: each `authz` user → *Call all* matches the matrix in `presentation/authorization/01-authorization-services.md`; admin console → `authz-api` → Authorization → Evaluate agrees

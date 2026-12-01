@@ -19,6 +19,8 @@ export const URLS = {
   authz: "http://localhost:3003",
   authzApi: "http://localhost:3004",
   authzRealm: "http://localhost:8080/realms/authz",
+  uma: "http://localhost:3005",
+  umaApi: "http://localhost:3006",
 };
 
 // Test identities from realms/demo-realm.json and docker-compose.yml (local demo stack only).
@@ -34,6 +36,12 @@ export const USERS = {
     editor: { username: "editor@demo.com", password: "password" },
     support: { username: "support@demo.com", password: "password" },
     admin: { username: "admin@demo.com", password: "password" },
+  },
+  // realms/uma-realm.json: each owns health records. Carol is registered by the "uma" section.
+  uma: {
+    alice: { username: "alice@demo.com", password: "password" },
+    bob: { username: "bob@demo.com", password: "password" },
+    carol: { username: "carol@demo.com", password: "Carol-demo-1", firstName: "Carol", lastName: "Newpatient" },
   },
 };
 

@@ -30,6 +30,7 @@ HEADED=1 npx tsx capture-web.ts flows  # watch it
 | `flows` | `keycloak/img/flows-1*`, `flows-2*` | deletes and re-registers `flows@demo.com`; CDP **virtual authenticator** for WebAuthn/passkeys, `otplib` for TOTP |
 | `theme` | `keycloak/img/theme-*` | Keycloakify dev server + real pages + MailHog emails (run after `flows`) |
 | `authz` | `authorization/img` | realm `authz`: admin console Authorization tab (settings, scopes, resources, policies, permissions, Evaluate for two users, export), then the SPA logged out and as each of the four users after *Call all*, and a permitted + a denied trace from Jaeger. Leaves no state behind |
+| `uma` | `user-managed-access/img` | realm `uma`: deletes all permission tickets and the user Carol first. Alice copies a link, Bob opens it (locked), requests read, Alice sees it in the app and approves it in the Account Console, Bob reads with an RPT, write denied, Bob's *Shared with Me*, revoke (stale RPT, then refused); Carol registers, creates and shares a record; admin console `uma-api` settings + resources; a `401` + ticket trace from Jaeger |
 | `jaeger` | `otel/img` | picks traces through the Jaeger API (run last) |
 
 Images marked "rendered from captured data" are HTML tables built from data the script captured (network requests, storage, cookies), because DevTools can't be screenshotted headlessly.

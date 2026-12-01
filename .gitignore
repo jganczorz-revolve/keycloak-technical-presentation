@@ -5,3 +5,5 @@ ssr/tsconfig.tsbuildinfo
 express/dist/
 authorization-services/server/dist/
 authorization-services/client/dist/
+user-managed-access/server/dist/
+user-managed-access/client/dist/
