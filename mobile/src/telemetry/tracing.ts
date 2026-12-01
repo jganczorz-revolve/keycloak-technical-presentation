@@ -32,11 +32,14 @@ class RNOtlpExporter implements SpanExporter {
             spans: spans.map((span) => ({
               traceId: span.spanContext().traceId,
               spanId: span.spanContext().spanId,
+              parentSpanId: span.parentSpanId,
               name: span.name,
-              kind: span.kind,
+              // OTLP's SpanKind enum reserves 0 for UNSPECIFIED, so the API's
+              // INTERNAL (0) is 1 on the wire; sending span.kind as-is drops it.
+              kind: span.kind + 1,
               startTimeUnixNano: String(hrTimeToNano(span.startTime)),
               endTimeUnixNano: String(hrTimeToNano(span.endTime)),
-              status: { code: span.status.code },
+              status: { code: span.status.code, message: span.status.message },
               attributes: Object.entries(span.attributes).map(([key, value]) => ({
                 key,
                 value: { stringValue: String(value) },
@@ -52,7 +55,9 @@ class RNOtlpExporter implements SpanExporter {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ resourceSpans }),
     })
-      .then(() => resultCallback({ code: ExportResultCode.SUCCESS }))
+      .then((res) =>
+        resultCallback({ code: res.ok ? ExportResultCode.SUCCESS : ExportResultCode.FAILED })
+      )
       .catch(() => resultCallback({ code: ExportResultCode.FAILED }));
   }
 
@@ -73,6 +78,10 @@ const provider = new BasicTracerProvider({
 });
 
 provider.addSpanProcessor(new SimpleSpanProcessor(new RNOtlpExporter()));
+// Fast Refresh re-runs this module, but the OTel API refuses a second global
+// registration, so spans would keep going through the previous exporter.
+// Drop the old global first (a no-op on a cold start).
+trace.disable();
 provider.register();
 
 export const tracer = trace.getTracer("mobile");
