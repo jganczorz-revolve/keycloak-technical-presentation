@@ -1,4 +1,4 @@
-import { Issuer, type Client } from "openid-client";
+import { Issuer, custom, type Client } from "openid-client";
 
 // Server-side URL for token exchange (internal Docker network)
 const internalUrl = process.env.KEYCLOAK_INTERNAL_URL ?? "http://keycloak:8080";
@@ -44,6 +44,21 @@ export async function getOidcClient(): Promise<Client> {
     redirect_uris: [`${process.env.APP_URL ?? "http://localhost:3001"}/api/auth/callback`],
     response_types: ["code"],
   });
+
+  // Back-channel calls (code exchange, refresh) go to the internal URL, so Keycloak would
+  // compute the issuer as http://keycloak:8080/... and reject refresh tokens issued to the
+  // browser-facing http://localhost:8080/... ("Invalid token issuer"). A Forwarded header
+  // (honoured because Keycloak runs with KC_PROXY_HEADERS=forwarded) makes Keycloak resolve
+  // the public issuer for these requests too. Discovery above deliberately runs without it,
+  // so token/jwks endpoints stay internal.
+  if (internalUrl !== publicUrl) {
+    const pub = new URL(publicUrl);
+    const forwarded = `host=${pub.host};proto=${pub.protocol.replace(":", "")}`;
+    _client[custom.http_options] = (_url, options) => ({
+      ...options,
+      headers: { ...(options.headers as Record<string, string> | undefined), Forwarded: forwarded },
+    });
+  }
 
   return _client;
 }

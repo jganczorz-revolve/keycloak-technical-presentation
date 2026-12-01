@@ -23,9 +23,10 @@ export default async function Home() {
             <a href={ACCOUNT_URL}>Manage account</a> (Keycloak Account Console)
           </p>
           <p>
-            <Link href="/api/auth/logout" prefetch={false}>
-              Log out
-            </Link>
+            {/* Plain <a>: a <Link> first fetches the route as an RSC request (which already
+                runs the logout and drops the id_token), then navigates again without
+                id_token_hint, so Keycloak shows a "Do you want to log out?" page. */}
+            <a href="/api/auth/logout">Log out</a>
           </p>
         </>
       ) : (

@@ -17,6 +17,7 @@
 | 9 | PWA + SSR links to account console | ✅ Done |
 | 10 | Mobile Profile + Security screens (Account REST API, AIA) | ✅ Done |
 | 11 | `keycloak-extension/` sorted user list (`users-sorted` admin endpoint) | ✅ Done |
+| 12 | `presentation/` docs with screenshots (web via Playwright, iOS simulator, Android device) | ✅ Done |
 
 ## Notes
 
@@ -47,3 +48,5 @@
 - User profile: realm JSON declares the user profile via `components` → `org.keycloak.userprofile.UserProfileProvider` (`kc.user.profile.config` JSON string). Custom attribute `institution` (multi-valued, view/edit admin+user). Unmanaged attributes stay disabled, so any new attribute must be declared there. `q` filter values with spaces need double quotes (`q=institution:"Institution A"`); unquoted silently matches nothing
 - Mobile `profile.tsx` keeps every attribute as `string[]` in form state; `multivalued` attributes render one input per value with remove (−) and "+ Add …", and save sends all non-blank values (writing only `[0]` used to delete the rest)
 - Feature work happens on a feature branch, not directly on main. Phases 8–11 and the `institution` attribute were developed on `feature/keycloak-self-service` and merged to main via PR #1 on 2026-12-01
+- Presentation (Phase 12): `presentation/` = one folder per client type (public/private/mobile/service-account: login flow, account management, token storage) + `keycloak/` (configuration, Keycloakify theming, sign-in flows) + `otel/`. Web screenshots are reproducible with `presentation/_capture/capture-web.ts` (Playwright on installed Chrome, CDP virtual authenticator for WebAuthn, `otplib` for TOTP; run against a fresh `docker compose down -v` stack). Mobile screenshots are manual (`_capture/mobile.md`); `android-shot.sh` refuses to capture while non-demo e-mails are on screen (the physical test phone's Chrome shows the owner's saved-password sheet). Not captured by design: Android passkey/biometric prompts (owner's Google account, FLAG_SECURE), Keychain/Keystore contents
+- Known issue (not fixed): Account Console theme sidebar nav links are white on white (`keycloak-theme/src/account/main.css`)
