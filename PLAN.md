@@ -234,7 +234,7 @@ interface OidcStateData {
 
 ## Phase 6 — Mobile (Expo + expo-auth-session + PKCE + Offline Token)
 
-**Libraries:** `expo` ~52.x, `expo-auth-session` 6.x, `expo-web-browser`, `expo-secure-store`, `jwt-decode` 4.x
+**Libraries:** `expo` ~58.x (upgraded from 52 for iOS 27 / UIScene), `expo-auth-session` 58.x, `expo-web-browser`, `expo-secure-store`, `jwt-decode` 4.x
 
 - Requires `expo run:android` (NOT Expo Go — custom URI scheme needs native build)
 - Deep link: `com.democlient.mobile://callback`
@@ -249,8 +249,8 @@ interface OidcStateData {
 - On app launch: restore from SecureStore, check access token expiry, refresh silently if expired
 
 **Android emulator networking (critical):**
-- Emulator cannot reach `localhost` — use `10.0.2.2` instead
-- Keycloak's OIDC discovery returns `localhost`-based URLs → manual `DISCOVERY` object with `10.0.2.2` endpoints (same pattern as SSR's issuer URL rewriting)
+- ~~Emulator cannot reach `localhost`, so use `10.0.2.2`~~. Superseded in Phase 10: `adb reverse tcp:8080 tcp:8080` (+ `4318`), and the app uses `localhost`, which is a secure context (needed for WebAuthn)
+- A static `DISCOVERY` object in `config.ts` keeps the endpoints visible
 
 **UI:** Home (login button / welcome + profile link + logout) → Profile (decoded JWT claims table: sub, email, name, roles, scope, expiry; collapsible raw token)
 
@@ -266,7 +266,7 @@ mobile/
 │   ├── index.tsx       (Home screen)
 │   └── profile.tsx     (Profile screen — token claims)
 └── src/auth/
-    ├── config.ts       (AUTH_CONFIG, DISCOVERY with 10.0.2.2 endpoints)
+    ├── config.ts       (AUTH_CONFIG, DISCOVERY on localhost via adb reverse)
     └── useAuth.tsx     (AuthContext + AuthProvider + useAuth hook)
 ```
 
@@ -304,8 +304,11 @@ A "Manage account" link to `{issuer}/account/?referrer=<clientId>&referrer_uri=<
 
 - Networking: `adb reverse tcp:8080 tcp:8080` (+ `4318`), and the app uses `localhost` (a secure context, needed for WebAuthn).
 - Realm: `aud: account` already comes from the built-in `roles` scope (Phase 8), plus an explicit `requiredActions` list (TOTP, WebAuthn, passwordless, recovery codes, `delete_credential`, …).
+- Realm: a custom browser flow `browser-passkeys` (Username Form → Password | Passkey → conditional second factor: OTP | WebAuthn | recovery code, skipped after a passkey). `/account/credentials` only offers authenticators that the login flow uses, so without it the Security screen would show just Password + OTP.
 - `src/account/api.ts`: Account REST API (`GET/POST /account/`, `GET /account/credentials`).
 - `useAuth.runAction(kc_action)`: Application Initiated Actions via a new `AuthRequest` with `extraParams.kc_action`, reading `kc_action_status`.
+- `USE_OFFLINE_SESSION` env (default true): false → no `offline_access`, so the online SSO session survives (with `offline_access`, Keycloak converts the newly created SSO session into the offline session at code exchange, and AIA then needs a fresh login).
+- Root layout is a header-less `Stack` so the `/callback` deep link pops back to the screen that started the AIA.
 - Screens: `profile.tsx` (a dynamic form from `userProfileMetadata`), `security.tsx` (account actions + authenticators from `/account/credentials`: set up / update / remove via `delete_credential:<id>`), and `claims.tsx` (the old token claims screen).
 
 ---

@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { useAuth } from "../src/auth/useAuth";
+import { MONO } from "../src/ui/fonts";
 
 interface AccessTokenPayload {
   sub: string;
@@ -91,7 +92,7 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   container: {
     padding: 24,
-    paddingTop: 48,
+    paddingTop: 16,
   },
   title: {
     fontSize: 22,
@@ -137,7 +138,7 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   rawText: {
-    fontFamily: "monospace",
+    fontFamily: MONO,
     fontSize: 11,
     color: "#333",
   },

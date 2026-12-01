@@ -14,8 +14,8 @@
 | 6 | `mobile/` app | ✅ Done |
 | 7 | OpenTelemetry (all apps) | ✅ Done |
 | 8 | `keycloak-theme/` Keycloakify theme (login, account, email) | ✅ Done |
-| 9 | PWA + SSR links to account console | ⏳ Pending |
-| 10 | Mobile Profile + Security screens (Account REST API, AIA) | ⏳ Pending |
+| 9 | PWA + SSR links to account console | ✅ Done |
+| 10 | Mobile Profile + Security screens (Account REST API, AIA) | ✅ Done |
 
 ## Notes
 
@@ -26,7 +26,7 @@
 ## Key Decisions
 
 - PWA auth library: `react-oidc-context` (not `oidc-react`)
-- Mobile framework: Expo (~51.x) with `react-native-app-auth`
+- Mobile framework: Expo SDK 58 (RN 0.88, React 19.3) with `expo-auth-session`. Upgraded from SDK 52 because the iOS 27 SDK requires the UIScene life cycle (SceneDelegate). Runs on Android (`adb reverse`) and the iOS simulator
 - SSR session: `iron-session` with split cookies:
   - `access_token`: `maxAge = token.expires_in`
   - `refresh_token`: session cookie (cleared on browser close)
@@ -38,4 +38,8 @@
   - Synced extension files are gitignored by Keycloakify; only `own`ed files are committed
   - Built in Docker (`theme-builder` stage, Node + Maven) → `/opt/keycloak/providers/keycloak-theme.jar`
 - Realm: no custom `clientScopes` block, so Keycloak creates its standard scopes (`profile`, `email`, `roles`, `offline_access`, …). The old custom-only `roles` scope left `profile` missing, and the Account Console looped on `invalid_scope`. The built-in `roles` scope still maps `realm_access.roles` into the access token and adds `aud: account`
-- Mobile networking (Phase 10): switch from `10.0.2.2` to `adb reverse` + `localhost` so WebAuthn works (secure context)
+- Mobile networking (Phase 10): switched from `10.0.2.2` to `adb reverse` + `localhost` so WebAuthn works (secure context)
+- Login flow: custom `browser-passkeys` (two-step: username → password or passkey → conditional 2FA OTP/WebAuthn/recovery codes; 2FA skipped after a passkey). Required so `/account/credentials` offers WebAuthn, passkeys and recovery codes
+- Mobile `USE_OFFLINE_SESSION` env (default true, `app.config.ts` copies it to `EXPO_PUBLIC_USE_OFFLINE_SESSION`, inlined by Metro at bundle time; `extra` is only a native-build-time fallback): true = `offline_access` (always logged in, but Keycloak converts the new SSO session into the offline session, so no browser SSO is left for AIA); false = online SSO kept and reused by AIA / Account Console / other apps
+- Mobile AIA: `runAction(kc_action)` = new `AuthRequest` with `extraParams.kc_action`; Keycloak returns `code` + `kc_action_status` even on cancel; removal uses `delete_credential:<id>`
+- Feature work happens on branch `feature/keycloak-self-service` (not committed directly to main)
