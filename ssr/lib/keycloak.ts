@@ -10,6 +10,13 @@ const clientSecret = process.env.KEYCLOAK_CLIENT_SECRET ?? "ssr-client-secret";
 
 export const ISSUER_URL = `${publicUrl}/realms/${realm}`;
 
+// Keycloak Account Console (browser-facing, so it uses the public URL).
+// `referrer` + `referrer_uri` make it show a "Back to ssr-client" link;
+// referrer_uri must match a valid redirect URI of the client.
+export const ACCOUNT_URL =
+  `${ISSUER_URL}/account/?referrer=${encodeURIComponent(clientId)}` +
+  `&referrer_uri=${encodeURIComponent(`${process.env.APP_URL ?? "http://localhost:3001"}/`)}`;
+
 let _client: Client | null = null;
 
 export async function getOidcClient(): Promise<Client> {

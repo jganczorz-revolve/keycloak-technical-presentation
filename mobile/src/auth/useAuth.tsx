@@ -31,17 +31,26 @@ interface AccessTokenPayload {
 
 interface AuthState {
   accessToken: string | null;  // React state only — NOT persisted to SecureStore
-  refreshToken: string | null; // persisted in SecureStore (offline token)
+  refreshToken: string | null; // persisted in SecureStore (offline token, or a regular one if USE_OFFLINE_SESSION=false)
   user: UserInfo | null;
   isLoading: boolean;
   isAuthenticated: boolean;
   error: string | null;
 }
 
+/** Value of Keycloak's `kc_action_status` redirect parameter (plus our own failure case). */
+export type ActionStatus = "success" | "cancelled" | "error";
+
 interface AuthActions {
   login: () => Promise<void>;
   logout: () => Promise<void>;
-  refresh: () => Promise<void>;
+  /** Refreshes the access token with the stored refresh token; returns the new access token. */
+  refresh: () => Promise<string | null>;
+  /**
+   * Application Initiated Action: sends the user to Keycloak with `kc_action=<action>`,
+   * e.g. "UPDATE_PASSWORD", "CONFIGURE_TOTP", "webauthn-register", "delete_credential:<id>".
+   */
+  runAction: (action: string) => Promise<ActionStatus>;
 }
 
 // ─── SecureStore keys ────────────────────────────────────────────────────────
@@ -49,6 +58,15 @@ interface AuthActions {
 const STORE = {
   REFRESH_TOKEN: "refresh_token",
 } as const;
+
+const SIGNED_OUT: AuthState = {
+  accessToken: null,
+  refreshToken: null,
+  user: null,
+  isLoading: false,
+  isAuthenticated: false,
+  error: null,
+};
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -70,6 +88,10 @@ async function clearStore(): Promise<void> {
   await SecureStore.deleteItemAsync(STORE.REFRESH_TOKEN);
 }
 
+function errorMessage(e: unknown, fallback: string): string {
+  return e instanceof Error ? e.message : fallback;
+}
+
 // ─── Context ─────────────────────────────────────────────────────────────────
 
 const AuthContext = createContext<(AuthState & AuthActions) | null>(null);
@@ -77,14 +99,7 @@ const AuthContext = createContext<(AuthState & AuthActions) | null>(null);
 // ─── Provider ────────────────────────────────────────────────────────────────
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<AuthState>({
-    accessToken: null,
-    refreshToken: null,
-    user: null,
-    isLoading: true,
-    isAuthenticated: false,
-    error: null,
-  });
+  const [state, setState] = useState<AuthState>({ ...SIGNED_OUT, isLoading: true });
 
   // expo-auth-session hook: manages PKCE code verifier, code challenge, state param
   const [request, , promptAsync] = AuthSession.useAuthRequest(
@@ -97,52 +112,49 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     DISCOVERY
   );
 
-  // ── Restore tokens from SecureStore on app launch ──────────────────────────
-  useEffect(() => {
-    (async () => {
-      try {
-        const storedRefreshToken = await SecureStore.getItemAsync(
-          STORE.REFRESH_TOKEN
-        );
-        if (!storedRefreshToken) {
-          setState((s) => ({ ...s, isLoading: false }));
-          return;
-        }
-        // Access token is never persisted — always get a fresh one via offline refresh
-        await performRefresh(storedRefreshToken);
-      } catch {
-        await clearStore();
-        setState({
-          accessToken: null,
-          refreshToken: null,
-          user: null,
-          isLoading: false,
-          isAuthenticated: false,
-          error: null,
-        });
+  // ── Code exchange (shared by login and Application Initiated Actions) ──────
+  const exchangeAndStore = useCallback(
+    async (code: string, codeVerifier: string): Promise<void> => {
+      const tokenResult = await AuthSession.exchangeCodeAsync(
+        {
+          clientId: AUTH_CONFIG.clientId,
+          redirectUri: AUTH_CONFIG.redirectUri,
+          code,
+          scopes: [...AUTH_CONFIG.scopes],
+          extraParams: { code_verifier: codeVerifier },
+        },
+        { tokenEndpoint: DISCOVERY.tokenEndpoint }
+      );
+
+      const newRefreshToken = tokenResult.refreshToken ?? null;
+      if (newRefreshToken) {
+        await SecureStore.setItemAsync(STORE.REFRESH_TOKEN, newRefreshToken);
       }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+
+      const user = decodeUser(tokenResult.accessToken);
+      setState({
+        accessToken: tokenResult.accessToken,
+        refreshToken: newRefreshToken,
+        user,
+        isLoading: false,
+        isAuthenticated: user !== null,
+        error: null,
+      });
+    },
+    []
+  );
 
   // ── Token refresh ──────────────────────────────────────────────────────────
   const performRefresh = useCallback(
-    async (refreshTokenOverride?: string): Promise<void> => {
+    async (refreshTokenOverride?: string): Promise<string | null> => {
       const tokenToUse =
         refreshTokenOverride ??
         (await SecureStore.getItemAsync(STORE.REFRESH_TOKEN));
 
       if (!tokenToUse) {
         await clearStore();
-        setState({
-          accessToken: null,
-          refreshToken: null,
-          user: null,
-          isLoading: false,
-          isAuthenticated: false,
-          error: null,
-        });
-        return;
+        setState(SIGNED_OUT);
+        return null;
       }
 
       const span = tracer.startSpan("auth.refresh");
@@ -165,23 +177,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           error: null,
         });
         span.setStatus({ code: SpanStatusCode.OK });
+        return result.accessToken;
       } catch (e) {
-        span.setStatus({ code: SpanStatusCode.ERROR, message: e instanceof Error ? e.message : String(e) });
+        span.setStatus({ code: SpanStatusCode.ERROR, message: errorMessage(e, String(e)) });
         await clearStore();
-        setState({
-          accessToken: null,
-          refreshToken: null,
-          user: null,
-          isLoading: false,
-          isAuthenticated: false,
-          error: "Session expired. Please log in again.",
-        });
+        setState({ ...SIGNED_OUT, error: "Session expired. Please log in again." });
+        return null;
       } finally {
         span.end();
       }
     },
     []
   );
+
+  // ── Restore tokens from SecureStore on app launch ──────────────────────────
+  useEffect(() => {
+    (async () => {
+      try {
+        const storedRefreshToken = await SecureStore.getItemAsync(
+          STORE.REFRESH_TOKEN
+        );
+        if (!storedRefreshToken) {
+          setState((s) => ({ ...s, isLoading: false }));
+          return;
+        }
+        // Access token is never persisted — always get a fresh one via the stored refresh token
+        await performRefresh(storedRefreshToken);
+      } catch {
+        await clearStore();
+        setState(SIGNED_OUT);
+      }
+    })();
+  }, [performRefresh]);
 
   // ── Login ──────────────────────────────────────────────────────────────────
   const login = useCallback(async (): Promise<void> => {
@@ -210,42 +237,67 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      const tokenResult = await AuthSession.exchangeCodeAsync(
-        {
-          clientId: AUTH_CONFIG.clientId,
-          redirectUri: AUTH_CONFIG.redirectUri,
-          code,
-          scopes: [...AUTH_CONFIG.scopes],
-          extraParams: { code_verifier: request.codeVerifier },
-        },
-        { tokenEndpoint: DISCOVERY.tokenEndpoint }
-      );
-
-      const newRefreshToken = tokenResult.refreshToken ?? null;
-      if (newRefreshToken) {
-        await SecureStore.setItemAsync(STORE.REFRESH_TOKEN, newRefreshToken);
-      }
-
-      const user = decodeUser(tokenResult.accessToken);
-      setState({
-        accessToken: tokenResult.accessToken,
-        refreshToken: newRefreshToken,
-        user,
-        isLoading: false,
-        isAuthenticated: user !== null,
-        error: null,
-      });
+      await exchangeAndStore(code, request.codeVerifier);
       span.setStatus({ code: SpanStatusCode.OK });
     } catch (e) {
-      span.setStatus({ code: SpanStatusCode.ERROR, message: e instanceof Error ? e.message : "Login failed" });
-      setState((s) => ({
-        ...s,
-        error: e instanceof Error ? e.message : "Login failed",
-      }));
+      span.setStatus({ code: SpanStatusCode.ERROR, message: errorMessage(e, "Login failed") });
+      setState((s) => ({ ...s, error: errorMessage(e, "Login failed") }));
     } finally {
       span.end();
     }
-  }, [request, promptAsync]);
+  }, [request, promptAsync, exchangeAndStore]);
+
+  // ── Application Initiated Actions (AIA) ────────────────────────────────────
+  // A normal authorization request plus `kc_action`. The user already has an SSO
+  // session in the browser, so Keycloak skips the login form (or asks to
+  // re-authenticate if the action needs a recent login), runs the action, then
+  // redirects back with a fresh code and `kc_action_status`.
+  const runAction = useCallback(
+    async (action: string): Promise<ActionStatus> => {
+      const span = tracer.startSpan("auth.action", {
+        attributes: { kc_action: action.split(":")[0] },
+      });
+      try {
+        const actionRequest = new AuthSession.AuthRequest({
+          clientId: AUTH_CONFIG.clientId,
+          redirectUri: AUTH_CONFIG.redirectUri,
+          scopes: [...AUTH_CONFIG.scopes],
+          usePKCE: true,
+          extraParams: { kc_action: action },
+        });
+        const result = await actionRequest.promptAsync(DISCOVERY);
+
+        if (result.type !== "success") {
+          // "dismiss"/"cancel": the user closed the browser tab
+          const status: ActionStatus = result.type === "error" ? "error" : "cancelled";
+          span.setAttribute("kc_action_status", status);
+          span.setStatus({ code: status === "error" ? SpanStatusCode.ERROR : SpanStatusCode.OK });
+          return status;
+        }
+
+        // Keycloak completes the authorization even when the action is cancelled,
+        // so there is a code to exchange in every case: tokens now reflect the change.
+        const { code, kc_action_status } = result.params;
+        if (code && actionRequest.codeVerifier) {
+          await exchangeAndStore(code, actionRequest.codeVerifier);
+        }
+
+        const status: ActionStatus =
+          kc_action_status === "success" || kc_action_status === "cancelled"
+            ? kc_action_status
+            : "error";
+        span.setAttribute("kc_action_status", status);
+        span.setStatus({ code: status === "error" ? SpanStatusCode.ERROR : SpanStatusCode.OK });
+        return status;
+      } catch (e) {
+        span.setStatus({ code: SpanStatusCode.ERROR, message: errorMessage(e, "Action failed") });
+        return "error";
+      } finally {
+        span.end();
+      }
+    },
+    [exchangeAndStore]
+  );
 
   // ── Logout ─────────────────────────────────────────────────────────────────
   const logout = useCallback(async (): Promise<void> => {
@@ -265,7 +317,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               },
             })
           : Promise.resolve(),
-        // Revoke the offline refresh token
+        // Revoke the refresh token (offline token, or regular one)
         currentRefreshToken
           ? AuthSession.revokeAsync(
               { clientId: AUTH_CONFIG.clientId, token: currentRefreshToken },
@@ -282,14 +334,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     await clearStore();
-    setState({
-      accessToken: null,
-      refreshToken: null,
-      user: null,
-      isLoading: false,
-      isAuthenticated: false,
-      error: null,
-    });
+    setState(SIGNED_OUT);
   }, [state.accessToken, state.refreshToken]);
 
   return (
@@ -298,7 +343,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...state,
         login,
         logout,
-        refresh: performRefresh,
+        refresh: () => performRefresh(),
+        runAction,
       }}
     >
       {children}

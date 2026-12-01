@@ -51,13 +51,24 @@ keycloak-technical-presentation/
 │       ├── auth/ServiceAccountClient.ts
 │       ├── routes/protected.ts
 │       └── telemetry/tracing.ts
-└── mobile/                            (Phase 6)
-    ├── package.json
-    ├── app.json
-    ├── app/_layout.tsx
-    ├── app/index.tsx
-    ├── app/profile.tsx
-    └── src/auth/useAuth.ts
+├── mobile/                            (Phase 6)
+│   ├── package.json
+│   ├── app.json
+│   ├── app/_layout.tsx
+│   ├── app/index.tsx
+│   ├── app/profile.tsx
+│   └── src/auth/useAuth.ts
+└── keycloak-extension/                (Phase 11)
+    ├── pom.xml
+    └── src/
+        ├── main/java/demo/keycloak/sortedusers/
+        │   ├── SortedUsersResourceProviderFactory.java
+        │   ├── SortedUsersResourceProvider.java
+        │   ├── SortedUsersResource.java
+        │   └── UserSort.java
+        ├── main/resources/META-INF/services/
+        │   └── org.keycloak.services.resources.admin.ext.AdminRealmResourceProviderFactory
+        └── test/java/demo/keycloak/sortedusers/UserSortTest.java
 ```
 
 ---
@@ -234,7 +245,7 @@ interface OidcStateData {
 
 ## Phase 6 — Mobile (Expo + expo-auth-session + PKCE + Offline Token)
 
-**Libraries:** `expo` ~52.x, `expo-auth-session` 6.x, `expo-web-browser`, `expo-secure-store`, `jwt-decode` 4.x
+**Libraries:** `expo` ~58.x (upgraded from 52 for iOS 27 / UIScene), `expo-auth-session` 58.x, `expo-web-browser`, `expo-secure-store`, `jwt-decode` 4.x
 
 - Requires `expo run:android` (NOT Expo Go — custom URI scheme needs native build)
 - Deep link: `com.democlient.mobile://callback`
@@ -249,8 +260,8 @@ interface OidcStateData {
 - On app launch: restore from SecureStore, check access token expiry, refresh silently if expired
 
 **Android emulator networking (critical):**
-- Emulator cannot reach `localhost` — use `10.0.2.2` instead
-- Keycloak's OIDC discovery returns `localhost`-based URLs → manual `DISCOVERY` object with `10.0.2.2` endpoints (same pattern as SSR's issuer URL rewriting)
+- ~~Emulator cannot reach `localhost`, so use `10.0.2.2`~~. Superseded in Phase 10: `adb reverse tcp:8080 tcp:8080` (+ `4318`), and the app uses `localhost`, which is a secure context (needed for WebAuthn)
+- A static `DISCOVERY` object in `config.ts` keeps the endpoints visible
 
 **UI:** Home (login button / welcome + profile link + logout) → Profile (decoded JWT claims table: sub, email, name, roles, scope, expiry; collapsible raw token)
 
@@ -266,7 +277,7 @@ mobile/
 │   ├── index.tsx       (Home screen)
 │   └── profile.tsx     (Profile screen — token claims)
 └── src/auth/
-    ├── config.ts       (AUTH_CONFIG, DISCOVERY with 10.0.2.2 endpoints)
+    ├── config.ts       (AUTH_CONFIG, DISCOVERY on localhost via adb reverse)
     └── useAuth.tsx     (AuthContext + AuthProvider + useAuth hook)
 ```
 
@@ -282,6 +293,57 @@ mobile/
 | mobile | `mobile` | sdk-trace-web, exporter-otlp-http |
 
 **Trace propagation demo:** SSR → Express via W3C `traceparent` header = one connected trace in Jaeger.
+
+---
+
+## Phase 8 — Keycloakify Theme (`keycloak-theme/`)
+
+One Keycloakify 11 project builds theme `revolve` (login + account + email), branded from revolve.healthcare (primary `#0c47c0`, navy `#062460`, surface `#f3f7fe`, text `#343434`, Poppins, logo, favicon, homepage photo).
+
+- **Rule: no structural changes, CSS only.**
+- Login: default `DefaultPage` + `Template` (`doUseDefaultCss`), plus `src/login/main.css`. Selectors are scoped under `.login-pf` so they beat the injected default CSS.
+- Account: `accountThemeImplementation: "Single-Page"` → `@keycloakify/keycloak-account-ui` `~260502.x` (matches Keycloak 26.5). The owned `account/KcPage.tsx` only adds `import "./main.css"` (PatternFly 5 token overrides, navy masthead, white logo via CSS `content:`).
+- Email: `@keycloakify/email-native`. The owned `email/html/template.ftl` restyles the `emailLayout` wrapper; the logo is a data URI.
+- Docker: a `theme-builder` stage (node:22-bookworm + maven) runs `keycloakify build`, and the jar goes to `/opt/keycloak/providers/` before `kc.sh build`.
+- Realm: `loginTheme` / `accountTheme` / `emailTheme` = `revolve`. The custom `clientScopes` block is removed so Keycloak creates its standard scopes. Without `profile`, the Account Console failed with `invalid_scope`; the built-in `roles` scope keeps `realm_access.roles` and adds the `account` audience.
+
+## Phase 9 — PWA + SSR → Account Console
+
+A "Manage account" link to `{issuer}/account/?referrer=<clientId>&referrer_uri=<app root>` (the console shows a "Back to …" link, and SSO means no re-login). `ssr-client` needs `http://localhost:3001/` in its redirect URIs, because `referrer_uri` must match one.
+
+## Phase 10 — Mobile Profile + Security
+
+- Networking: `adb reverse tcp:8080 tcp:8080` (+ `4318`), and the app uses `localhost` (a secure context, needed for WebAuthn).
+- Realm: `aud: account` already comes from the built-in `roles` scope (Phase 8), plus an explicit `requiredActions` list (TOTP, WebAuthn, passwordless, recovery codes, `delete_credential`, …).
+- Realm: a custom browser flow `browser-passkeys` (Username Form → Password | Passkey → conditional second factor: OTP | WebAuthn | recovery code, skipped after a passkey). `/account/credentials` only offers authenticators that the login flow uses, so without it the Security screen would show just Password + OTP.
+- `src/account/api.ts`: Account REST API (`GET/POST /account/`, `GET /account/credentials`).
+- `useAuth.runAction(kc_action)`: Application Initiated Actions via a new `AuthRequest` with `extraParams.kc_action`, reading `kc_action_status`.
+- `USE_OFFLINE_SESSION` env (default true): false → no `offline_access`, so the online SSO session survives (with `offline_access`, Keycloak converts the newly created SSO session into the offline session at code exchange, and AIA then needs a fresh login).
+- Root layout is a header-less `Stack` so the `/callback` deep link pops back to the screen that started the AIA.
+- Screens: `profile.tsx` (a dynamic form from `userProfileMetadata`), `security.tsx` (account actions + authenticators from `/account/credentials`: set up / update / remove via `delete_credential:<id>`), and `claims.tsx` (the old token claims screen).
+
+## Phase 11 — Keycloak Extension: Sorted User List (`keycloak-extension/`)
+
+The built-in `GET /admin/realms/{realm}/users` filters and pages, but always orders by username. A Java provider adds a sortable twin of that endpoint.
+
+- **SPI:** `AdminRealmResourceProvider` (SPI `admin-realm-restapi-extension`), provider id `users-sorted`, so the endpoint is mounted at `/admin/realms/{realm}/users-sorted` and gets Keycloak's admin auth (`AdminPermissionEvaluator`) for free. The SPI is marked internal, so Keycloak logs a warning at build time.
+- **Delegation, not reimplementation:** the resource wraps Keycloak's own `UsersResource`. Every built-in query parameter (`search` incl. `*`/`"…"`/`id:`, `firstName`, `lastName`, `email`, `username`, `exact`, `emailVerified`, `enabled`, `idpAlias`, `idpUserId`, `q`, `briefRepresentation`, `first`, `max`) and all permission checks (`requireQuery`, `canView`, fine-grained admin permissions, user profile attribute visibility) behave exactly as on `/users`.
+- **New parameter `sort`:** comma-separated keys, `-` prefix = descending, repeatable (`sort=lastName,-createdTimestamp`). Keys: `username`, `email`, `firstName`, `lastName`, `createdTimestamp`, `enabled`, `emailVerified`, `attributes.<name>`. Unknown key → `400`.
+  - Strings compare with a `Collator` at secondary strength (case-insensitive) in the realm's default locale when internationalization is on, else `Locale.ROOT`. Language matters: with `pl`, `Łukasz` sorts after `Lena`; the language-neutral rules put `Ł` after `Z`.
+  - Missing values (no email, no attribute) always sort last, in both directions.
+  - Implicit tiebreaker `username` then `id`, so pages are stable.
+- **Algorithm (in-memory sort over Keycloak's own search):**
+  1. No `sort` → pass straight through to `UsersResource.getUsers` (identical to `/users`).
+  2. Otherwise fetch every match (`first=0`, `max=window+1`) as **brief** representations (cheap), or full ones when a key is `attributes.*`.
+  3. More than `maxSortWindow` matches → `400` asking to narrow the filters (no silently partial sort).
+  4. Sort, apply `first`/`max` (same defaults as Keycloak: offset 0, max 100, negative max = unlimited).
+  5. If the representation used for sorting differs from the requested one, re-fetch just the page with Keycloak's `search=id:<ids>` path and restore the sorted order.
+- **Why not SQL `ORDER BY`:** that means querying `UserEntity` (internal JPA model) and re-implementing search semantics, and it would skip user federation (LDAP) and the user cache. Delegation stays correct across upgrades; the window cap bounds memory.
+- **Config:** `maxSortWindow` (default `10000`) → `KC_SPI_ADMIN_REALM_RESTAPI_EXTENSION__USERS_SORTED__MAX_SORT_WINDOW`.
+- **Also:** `GET …/users-sorted/count` delegates to `UsersResource.getUsersCount` so clients can page using one base path.
+- **Build:** `extension-builder` stage (`maven:3.9-eclipse-temurin-21`, runs unit tests) → `/opt/keycloak/providers/keycloak-extension.jar` before `kc.sh build`.
+- **Express:** `/protected/users` forwards the whitelisted query params (incl. `sort`) to `users-sorted`; `/protected/users/count` → `users-sorted/count`. The service account's `view-users` role is enough.
+- **Tests:** JUnit 5 for `UserSort` (parsing, direction, nulls last, collation, tiebreak); manual curl checks against the running Keycloak.
 
 ---
 
@@ -304,3 +366,4 @@ mobile/
 4. Express `http://localhost:3002/protected` → token in response → Jaeger traces under `express`
 5. Mobile emulator → `expo run:android` → login via system browser → callback → profile
 6. Jaeger `http://localhost:16686` → SSR → Express connected trace as single span tree
+7. Express `http://localhost:3002/protected/users?sort=-createdTimestamp&briefRepresentation=true` → users newest first; `?sort=bogus` → `400`

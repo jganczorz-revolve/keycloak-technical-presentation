@@ -1,6 +1,7 @@
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "../src/auth/useAuth";
+import { USE_OFFLINE_SESSION } from "../src/auth/config";
 
 export default function HomeScreen() {
   const { isLoading, isAuthenticated, user, error, login, logout } = useAuth();
@@ -30,7 +31,8 @@ export default function HomeScreen() {
       <View style={styles.container}>
         <Text style={styles.title}>OAuth2 Demo — Mobile</Text>
         <Text style={styles.subtitle}>
-          Authorization Code + PKCE (public client, offline token)
+          Authorization Code + PKCE (public client,{" "}
+          {USE_OFFLINE_SESSION ? "offline token" : "SSO session"})
         </Text>
         <Pressable style={styles.button} onPress={login}>
           <Text style={styles.buttonText}>Log in</Text>
@@ -46,7 +48,19 @@ export default function HomeScreen() {
         style={styles.button}
         onPress={() => router.push("/profile")}
       >
-        <Text style={styles.buttonText}>View Token Claims</Text>
+        <Text style={styles.buttonText}>Profile</Text>
+      </Pressable>
+      <Pressable
+        style={styles.button}
+        onPress={() => router.push("/security")}
+      >
+        <Text style={styles.buttonText}>Security</Text>
+      </Pressable>
+      <Pressable
+        style={styles.button}
+        onPress={() => router.push("/claims")}
+      >
+        <Text style={styles.buttonText}>Token Claims</Text>
       </Pressable>
       <Pressable style={[styles.button, styles.buttonSecondary]} onPress={logout}>
         <Text style={styles.buttonText}>Log out</Text>

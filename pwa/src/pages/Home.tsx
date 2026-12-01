@@ -1,4 +1,5 @@
 import { useAuth } from "react-oidc-context";
+import { ACCOUNT_URL } from "../auth/AuthProvider";
 
 export function Home() {
   const auth = useAuth();
@@ -22,6 +23,9 @@ export function Home() {
       <h1>Welcome, {auth.user?.profile.email}</h1>
       <p>
         <a href="/profile">View token claims</a>
+      </p>
+      <p>
+        <a href={ACCOUNT_URL}>Manage account</a> (Keycloak Account Console)
       </p>
       <button onClick={() => void auth.signoutRedirect()}>Log out</button>
     </div>

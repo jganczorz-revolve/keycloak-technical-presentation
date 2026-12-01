@@ -8,11 +8,10 @@ import { ExportResultCode, type ExportResult } from "@opentelemetry/core";
 import { Resource } from "@opentelemetry/resources";
 import { ATTR_SERVICE_NAME } from "@opentelemetry/semantic-conventions";
 import { trace } from "@opentelemetry/api";
-import { Platform } from "react-native";
 
-// Android emulator routes 10.0.2.2 → host machine's localhost (same pattern as auth/config.ts)
-const OTEL_HOST = Platform.OS === "android" ? "10.0.2.2" : "localhost";
-const OTLP_ENDPOINT = `http://${OTEL_HOST}:4318/v1/traces`;
+// The emulator reaches the host's Jaeger through `adb reverse tcp:4318 tcp:4318`
+// (same approach as auth/config.ts), so plain localhost works.
+const OTLP_ENDPOINT = "http://localhost:4318/v1/traces";
 
 // Minimal OTLP/HTTP JSON exporter using React Native's native fetch.
 // @opentelemetry/exporter-trace-otlp-http can't be used directly — Metro

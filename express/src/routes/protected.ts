@@ -58,20 +58,20 @@ export function createProtectedRouter(client: ServiceAccountClient): Router {
   });
 
   /**
-   * GET /protected/users
-   *
-   * Calls the Keycloak Admin REST API to list realm users.
-   * Requires the service account to have the `view-users` role on `realm-management`.
+   * Sends an Admin REST API GET as the service account and relays the JSON
+   * (or Keycloak's error status and body) to the caller.
    */
-  router.get("/users", async (_req: Request, res: Response) => {
+  async function relayAdminGet(path: string, params: URLSearchParams, res: Response) {
     try {
       const token = await client.getAccessToken();
 
       const keycloakBase = process.env.KEYCLOAK_INTERNAL_URL!;
       const realm = process.env.KEYCLOAK_REALM!;
+      const queryString = params.toString();
+      const query = queryString ? `?${queryString}` : "";
 
       const response = await fetch(
-        `${keycloakBase}/admin/realms/${realm}/users`,
+        `${keycloakBase}/admin/realms/${realm}/${path}${query}`,
         {
           headers: { Authorization: `Bearer ${token}` },
         }
@@ -87,13 +87,66 @@ export function createProtectedRouter(client: ServiceAccountClient): Router {
         return;
       }
 
-      const users = await response.json();
-      res.json(users);
+      res.json(await response.json());
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       res.status(500).json({ error: message });
     }
-  });
+  }
+
+  /**
+   * GET /protected/users
+   *
+   * Lists realm users through the `users-sorted` Keycloak extension
+   * (keycloak-extension/). Takes every filter of the built-in
+   * `/admin/realms/{realm}/users` endpoint, plus `sort`, e.g.
+   * `?sort=lastName,-createdTimestamp&briefRepresentation=true`.
+   * Requires the service account to have the `view-users` role on `realm-management`.
+   */
+  router.get("/users", (req: Request, res: Response) =>
+    relayAdminGet("users-sorted", pickParams(req.query, USER_LIST_PARAMS), res)
+  );
+
+  /** GET /protected/users/count: number of users matching the same filters. */
+  router.get("/users/count", (req: Request, res: Response) =>
+    relayAdminGet("users-sorted/count", pickParams(req.query, USER_COUNT_PARAMS), res)
+  );
 
   return router;
+}
+
+/** Filters accepted by both the user list and the user count. */
+const USER_COUNT_PARAMS = [
+  "search",
+  "lastName",
+  "firstName",
+  "email",
+  "username",
+  "emailVerified",
+  "idpAlias",
+  "idpUserId",
+  "enabled",
+  "exact",
+  "q",
+] as const;
+
+const USER_LIST_PARAMS = [
+  ...USER_COUNT_PARAMS,
+  "first",
+  "max",
+  "briefRepresentation",
+  "sort",
+] as const;
+
+/** Copies only the allowed query parameters; repeated ones (e.g. `sort`) are kept. */
+function pickParams(query: Request["query"], allowed: readonly string[]): URLSearchParams {
+  const params = new URLSearchParams();
+  for (const name of allowed) {
+    const value = query[name];
+    const values = Array.isArray(value) ? value : [value];
+    for (const v of values) {
+      if (typeof v === "string") params.append(name, v);
+    }
+  }
+  return params;
 }
