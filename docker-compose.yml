@@ -114,3 +114,26 @@ services:
       KEYCLOAK_CLIENT_ID: express-client
       KEYCLOAK_CLIENT_SECRET: express-client-secret
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  # ── Authorization Services demo (realm authz) ──────────────────────────────
+  authz-server:
+    build:
+      context: ./authorization-services/server
+    ports:
+      - 3004:3000
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8080
+      KEYCLOAK_PUBLIC_URL: http://localhost:8080
+      KEYCLOAK_REALM: authz
+      RESOURCE_SERVER_CLIENT_ID: authz-api
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+  authz-client:
+    build:
+      context: ./authorization-services/client
+    ports:
+      - 3003:80
+    depends_on:
+      authz-server:
+        condition: service_started

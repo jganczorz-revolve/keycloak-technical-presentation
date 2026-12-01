@@ -13,7 +13,8 @@ keycloak-technical-presentation/
 ├── Dockerfile                         (existing)
 ├── docker-compose.yml                 (extend)
 ├── realms/
-│   └── demo-realm.json                (Phase 1)
+│   ├── demo-realm.json                (Phase 1)
+│   └── authz-realm.json               (Phase 14)
 ├── pwa/                               (Phase 4)
 │   ├── Dockerfile
 │   ├── nginx.conf
@@ -66,6 +67,9 @@ keycloak-technical-presentation/
 │   ├── public-client/ private-client/ mobile/ service-account/
 │   ├── keycloak/ otel/
 │   └── _capture/                      (capture-web.ts, sections/, ios-shot.sh, android-shot.sh, mobile.md)
+├── authorization-services/            (Phase 14)
+│   ├── server/   (Express: KeycloakAuthz.ts, requirePermission.ts, routes/api.ts)
+│   └── client/   (Vite + react-oidc-context, nginx /api proxy)
 └── keycloak-extension/                (Phase 11)
     ├── pom.xml
     └── src/
@@ -378,6 +382,16 @@ Express validates the **caller's** `Authorization: Bearer` token in two intercha
 - **Presentation:** `presentation/service-account/04-token-validation.md`: diagrams, code, the rejection matrix (missing / tampered / ID token / expired), a **revocation demo** (PWA logout, then the same token: introspection `401 inactive`, JWKS still `200`), Jaeger cold/warm traces (`otel/img/08-…`, `09-…`), measured latency, a comparison table, and when to use which.
 - **Capture:** `sections/service-account.ts` sends tokens via `setExtraHTTPHeaders` (client_credentials token for `01`, PWA user token for `08`–`14`). `sections/jaeger.ts` adds the JWKS cold/warm traces; the `/protected` pick skips traces with a grant or error span.
 
+## Phase 14 — Authorization Services (`authorization-services/`, realm `authz`)
+
+Keycloak decides *what* a user may do; the API only asks.
+
+- **Realm `authz`** (`realms/authz-realm.json`, own realm, stock `browser` flow, `revolve` login theme). Realm roles `viewer`, `editor`, `support`, `administrator`; users `viewer@`, `editor@`, `support@`, `admin@demo.com` / `password`.
+- **Clients:** `authz-client` (public, PKCE, `http://localhost:3003/*`); `authz-api` = resource server (confidential, service account, `authorizationServicesEnabled`). `authorizationSettings`: ENFORCING / UNANIMOUS; scopes `read`, `write`; resources `user` (`/api/user/*`), `admin` (`/api/admin/*`); role policies `Viewer`, `Editor`, `Support`, `Administrator`; scope permissions (AFFIRMATIVE) `user:read` ← Viewer/Editor/Support, `user:write` ← Editor/Support, `admin:read` ← Support/Administrator, `admin:write` ← Administrator.
+- **Server** (`:3004`): `KeycloakAuthz` posts the caller's token to the token endpoint with `grant_type=urn:ietf:params:oauth:grant-type:uma-ticket`, `audience=authz-api`, `permission=<resource>#<scope>`, `response_mode=decision` (+ `Forwarded: host=localhost:8080;proto=http`). `requirePermission(authz, resource, scope)`: no token → 401; Keycloak 401 / 400 `invalid_grant` → 401; 403 → 403 `{ required }`; else next. Routes: `GET /api/public/info`, `GET|POST /api/user/notes`, `GET|PUT /api/admin/settings`, `GET /api/permissions` (`response_mode=permissions`). In-memory data; header `X-Authz-Decision-Ms`; OTel service `authz-server`.
+- **Client** (`:3003`): PWA-style login; nginx proxies `/api/` → `authz-server:3000` (Vite dev proxies to `:3004`), so no CORS. One page: token roles, Keycloak-granted permission chips, endpoint table with *Call all*.
+- **Presentation:** `presentation/authorization/` (01 concepts + UMA flow + RPT trade-off, 02 admin console walkthrough with Evaluate, 03 app per user + traces + live policy change). Capture section `authz`.
+
 ---
 
 ## Key Risks / Mitigations
@@ -400,3 +414,4 @@ Express validates the **caller's** `Authorization: Bearer` token in two intercha
 5. Mobile emulator → `expo run:android` → login via system browser → callback → profile
 6. Jaeger `http://localhost:16686` → SSR → Express connected trace as single span tree
 7. Express `http://localhost:3002/protected/users?sort=-createdTimestamp&briefRepresentation=true` → users newest first; `?sort=bogus` → `400`
+8. Authorization demo `http://localhost:3003`: each `authz` user → *Call all* matches the matrix in `presentation/authorization/01-authorization-services.md`; admin console → `authz-api` → Authorization → Evaluate agrees

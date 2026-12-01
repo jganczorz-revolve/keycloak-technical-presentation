@@ -1,6 +1,6 @@
 # Keycloak OAuth 2.0 / OIDC Demo
 
-Four OAuth 2.0 / OIDC authentication patterns against Keycloak 26, fully containerized, with OpenTelemetry tracing across all apps.
+Four OAuth 2.0 / OIDC authentication patterns against Keycloak 26, plus a Keycloak Authorization Services demo, fully containerized, with OpenTelemetry tracing across all apps.
 
 ---
 
@@ -12,6 +12,7 @@ Four OAuth 2.0 / OIDC authentication patterns against Keycloak 26, fully contain
 | `ssr/` | Next.js 14 App Router | Authorization Code | Confidential | `openid-client` + `iron-session` |
 | `express/` | Express 4 | Client Credentials | Confidential (service account) | `openid-client` |
 | `mobile/` | Expo SDK 58 / React Native 0.88 (Android + iOS) | Authorization Code + PKCE + offline tokens | Public | `expo-auth-session` + `expo-secure-store` |
+| `authorization-services/` | React 18 + Vite SPA, Express 4 API (realm `authz`) | Authorization Code + PKCE, then UMA grant for permission decisions | Public SPA + confidential resource server | `react-oidc-context`, Keycloak Authorization Services |
 
 ```
 Browser  ──►  PWA (:3000)     ──►  Keycloak (:8080)  ◄──  PostgreSQL (:5432)
@@ -20,6 +21,8 @@ Browser  ──►  SSR (:3001)     ──►  Keycloak           │
               Express (:3002)  ──►  Keycloak           └──  Jaeger (:16686)
 
 Emulator ──►  Mobile (expo run:android)  ──►  Keycloak (localhost via adb reverse)
+
+Browser  ──►  authz SPA (:3003) ──/api──►  authz-server (:3004)  ──UMA decision──►  Keycloak (realm authz)
 ```
 
 All four apps export traces to Jaeger. The SSR → Express call demonstrates W3C `traceparent` propagation as a single connected trace.
@@ -52,6 +55,8 @@ Keycloak imports the realm on first startup — allow ~90 s for the healthcheck 
 | PWA | http://localhost:3000 |
 | SSR | http://localhost:3001 |
 | Express API | http://localhost:3002/protected (needs `Authorization: Bearer`) |
+| Authorization demo SPA | http://localhost:3003 |
+| Authorization demo API | http://localhost:3004/api/public/info (others need `Authorization: Bearer`) |
 | Keycloak Admin | http://localhost:8080 |
 | MailHog | http://localhost:8025 |
 | Jaeger UI | http://localhost:16686 |
@@ -64,6 +69,15 @@ Keycloak imports the realm on first startup — allow ~90 s for the healthcheck 
 |-------|----------|-------|
 | user@demo.com | password | `app-user` |
 | admin@demo.com | password | `app-user`, `app-admin` |
+
+Realm `authz` (Authorization Services demo, [`realms/authz-realm.json`](realms/authz-realm.json)), password `password`:
+
+| Email | Realm role | Keycloak grants |
+|-------|------------|-----------------|
+| viewer@demo.com | `viewer` | `user:read` |
+| editor@demo.com | `editor` | `user:read`, `user:write` |
+| support@demo.com | `support` | `user:read`, `user:write`, `admin:read` |
+| admin@demo.com | `administrator` | `admin:read`, `admin:write` |
 
 Keycloak admin console: `admin` / `admin`
 
@@ -179,6 +193,17 @@ Both steps ask for the device's screen lock or fingerprint (user verification). 
 After a passkey sign-in, Chrome shows a small "Open OAuth2 Demo — Mobile?" bar before returning to the app. Keycloak's passkey page submits by script after WebAuthn, so the redirect to the custom URL scheme has no user tap behind it, and Chrome asks first. An emulator needs a screen lock and a signed-in Google account for passkeys.
 
 `usesCleartextTraffic: true` is set in `app.config.ts` (required for HTTP on Android 9+).
+
+### Authorization Services — Keycloak decides, the API enforces
+
+`authorization-services/client` (SPA, `:3003`) logs in like the PWA against realm `authz` (public client `authz-client`) and calls `authorization-services/server` (`:3004`) through an nginx `/api` proxy. The server holds no role checks: each protected route asks Keycloak with the caller's token (`grant_type=urn:ietf:params:oauth:grant-type:uma-ticket`, `audience=authz-api`, `permission=<resource>#<scope>`, `response_mode=decision`) and answers `401` / `403` / the data. Resources, scopes, role policies and permissions live on the resource-server client `authz-api`. Details and admin console walkthrough: [presentation/authorization/](presentation/authorization/01-authorization-services.md).
+
+| Route | Requires |
+|-------|----------|
+| `GET /api/public/info` | nothing |
+| `GET /api/user/notes` / `POST /api/user/notes` | `user:read` / `user:write` |
+| `GET /api/admin/settings` / `PUT /api/admin/settings` | `admin:read` / `admin:write` |
+| `GET /api/permissions` | a token; returns what Keycloak grants (`response_mode=permissions`) |
 
 ---
 

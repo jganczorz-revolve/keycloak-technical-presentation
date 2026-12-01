@@ -3,3 +3,5 @@
 ssr/.next/
 ssr/tsconfig.tsbuildinfo
 express/dist/
+authorization-services/server/dist/
+authorization-services/client/dist/
