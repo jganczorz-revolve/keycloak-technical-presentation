@@ -12,9 +12,15 @@ http://localhost:8080/realms/demo/account/?referrer=ssr-client&referrer_uri=http
 
 ![Account Console from SSR](img/07-account-console.png)
 
-> Known theme issue: the sidebar links render white on white in the `revolve` account theme (see [theming](../keycloak/02-theming-keycloakify.md)).
+**2. Account security → Signing in.** The same user and the same credentials as from the [PWA](../public-client/02-account-management.md): credentials live in Keycloak, not in a client. That includes the passkey registered from the iOS app.
 
-**2. "Back to ssr-client"** returns to the app, which is still logged in through its own cookies.
+![Signing in](img/07a-account-signing-in.png)
+
+**3. Account security → Device activity.** The current browser session lists *SSR Client (Next.js)* and *Account Console*. The SSR server never shows its tokens to the browser, but its login is still tied to this Keycloak session. Signing the session out here makes the SSR app's next refresh fail, so the user has to log in again.
+
+![Device activity](img/07b-account-device-activity.png)
+
+**4. "Back to ssr-client"** returns to the app, which is still logged in through its own cookies.
 
 ![Back in SSR](img/08-back-to-app.png)
 

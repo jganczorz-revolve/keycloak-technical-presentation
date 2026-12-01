@@ -1,5 +1,5 @@
 import type { Browser } from "playwright";
-import { URLS, USERS, keycloakLogin, newContext, redact, renderTable, saveState, shot } from "../lib.ts";
+import { URLS, USERS, accountSecurity, keycloakLogin, newContext, redact, renderTable, saveState, shot } from "../lib.ts";
 
 const DIR = "public-client";
 
@@ -86,6 +86,7 @@ export async function pwa(browser: Browser) {
   await page.getByText(/Personal info/i).first().waitFor({ timeout: 30_000 });
   await page.waitForTimeout(1500);
   await shot(page, DIR, "08-account-console");
+  await accountSecurity(page, DIR, "08");
   const back = page.getByRole("link", { name: /Back to/i });
   if (await back.count()) {
     await back.first().scrollIntoViewIfNeeded();
