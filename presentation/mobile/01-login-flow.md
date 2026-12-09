@@ -89,6 +89,53 @@ Remarks for the presentation:
 - **Registration is unchanged.** Users still create the passkey through the Security screen (`kc_action=webauthn-register-passwordless`). Since 26.3 an app can add `skip_if_exists` to that AIA so it doesn't create a second passkey. The demo app doesn't use it.
 - **Passkeys stay per platform.** A passkey in the iOS Keychain can't sign in on the Android phone, even though Keycloak lists it for both (see [account management](02-account-management.md)).
 
+### Where else the passkey works: system browser, external browser, WebView
+
+The app runs in SSO mode (`USE_OFFLINE_SESSION=false`, see [token storage](03-token-storage.md)) and the user has registered a passkey. Can they use it outside the login screen too? Two things decide the answer, and they're independent of each other:
+
+- **The passkey** belongs to the platform's passkey provider (iCloud Keychain, Google Password Manager, or a third-party manager) and to the **RP ID**, which is Keycloak's host name. It doesn't belong to the app or to a browser session.
+- **The SSO cookie** (`KEYCLOAK_IDENTITY`) belongs to a **browser's cookie jar**.
+
+> ⚠️ **Not verified on a device.** Only the first row of each table was tried, as noted. The other rows come from the platform documentation (sources below). A device test of the WebView rows needs the setup listed under *What a WebView would need*.
+
+#### iOS
+
+| Where | Passkey? | Why | Shares the SSO cookie? | Verified |
+|---|---|---|---|---|
+| Login: `ASWebAuthenticationSession` | **Yes** | Has every web platform feature that Safari has, WebAuthn included, and the same iCloud Keychain | Yes (the app uses a non-ephemeral session) | ✅ simulator (screens above) |
+| External browser: Safari | **Yes** | Same iCloud Keychain, same RP ID, so Safari offers the passkey for Keycloak's host | Yes, it's Safari's cookie jar | ⚠️ docs only |
+| WebView: `react-native-webview` (`WKWebView`) | **Only with an Associated Domain** | Apple: an app can't use passkeys for a service it hasn't configured as an associated domain. Without `webcredentials:<RP ID>`, the WebAuthn call fails and *Sign in with Passkey* shows an error | **No**: WKWebView has its own cookie store | ⚠️ docs only |
+
+#### Android
+
+| Where | Passkey? | Why | Shares the SSO cookie? | Verified |
+|---|---|---|---|---|
+| Login: Chrome Custom Tab | **Yes** | It's Chrome: same WebAuthn, same passkey provider (Google Password Manager; on Android 14+ also third-party providers), and the autofill (conditional UI) works | Yes | ✅ physical phone (not captured, see the note below) |
+| External browser: Chrome | **Yes** | Same provider, same RP ID. The Custom Tab opens in the **default browser**, so if that isn't Chrome, the "external browser" is that other browser and its passkey provider | Yes, if it's the same browser | ⚠️ docs only |
+| WebView: `react-native-webview` (System WebView) | **Off by default** | WebView ships with WebAuthn disabled. It has to be turned on in native code, and the app has to be linked to Keycloak's host with Digital Asset Links. No conditional UI (autofill) in a WebView | **No**: the WebView is isolated from Chrome | ⚠️ docs only |
+
+#### What a WebView would need
+
+iOS (`WKWebView`):
+
+- A real HTTPS host for Keycloak. An associated domain can't be `localhost`, and a physical iPhone can't reach the Mac's `localhost` anyway.
+- `https://<keycloak host>/.well-known/apple-app-site-association` with `"webcredentials": { "apps": ["<TEAM_ID>.com.democlient.mobile"] }`. Keycloak doesn't serve this file, so a reverse proxy in front of it has to.
+- The Associated Domains entitlement `webcredentials:<keycloak host>` in `mobile/ios/OAuth2DemoMobile/OAuth2DemoMobile.entitlements` (empty today). It needs a **paid** Apple Developer team. For testing, add `?mode=developer` and turn on *Settings → Developer → Associated Domains Development*.
+- iOS 16 or later.
+
+Android (System WebView):
+
+- `androidx.webkit` ≥ 1.12 and `androidx.credentials`, then, behind `WebViewFeature.isFeatureSupported(WEB_AUTHENTICATION)`: `WebSettingsCompat.setWebAuthenticationSupport(settings, WEB_AUTHENTICATION_SUPPORT_FOR_APP)`. `react-native-webview` has no prop for this, so it needs a patch or an Expo config plugin.
+- `https://<keycloak host>/.well-known/assetlinks.json` that lists `com.democlient.mobile` and the SHA-256 fingerprint of its signing certificate. Again, a proxy has to serve it.
+- **Keycloak: Extra Origins.** In a WebView, the passkey response names the app as its origin (`android:apk-key-hash:<base64url SHA-256 of the signing certificate>`), not `https://<keycloak host>`. Keycloak rejects that unless the value is in *Authentication → Policies → Webauthn Passwordless Policy → Extra Origins* (since Keycloak 23). Add one entry per signing key (debug, release, Play App Signing).
+- Google documents WebView passkeys as **first-party only**. If the identity provider is on a domain where you can't host `assetlinks.json`, use a Custom Tab (or Auth Tab).
+
+Both platforms, for a device test: a public HTTPS host for Keycloak, for example a tunnel to a proxy that sends `Forwarded: host=<host>;proto=https` (Keycloak runs with `KC_PROXY_HEADERS=forwarded`) and serves the two files above. And a **new passkey** registered for that host: a passkey for `localhost` isn't offered on another RP ID.
+
+**Takeaway for the talk:** the system browser (`ASWebAuthenticationSession` / Custom Tab) gets both the passkey and the SSO cookie. A WebView gets neither by default. With the app linked to the domain (on Android also the native opt-in and Extra Origins) it gets the passkey, but still not the SSO cookie, so the user logs in again. RFC 8252 rules out embedded WebViews for OAuth anyway: the app could read what the user types.
+
+Sources: Apple, [Supporting passkeys](https://developer.apple.com/documentation/authenticationservices/supporting-passkeys); [passkeys.dev: iOS & iPadOS](https://passkeys.dev/docs/reference/ios/); [Apple Developer Forums: WKWebView and WebAuthn](https://developer.apple.com/forums/thread/726943); Android, [Choose the right passkey implementation](https://developer.android.com/identity/passkeys/architecture); Android, [Credential Manager in WebView](https://developer.android.com/identity/sign-in/credential-manager-webview); [Keycloak 23.0.0 release notes (Extra Origins)](https://www.keycloak.org/2023/11/keycloak-2300-released).
+
 ### Before: passkey behind *Try Another Way* (switch off)
 
 The earlier capture, with *Enable Passkeys* off: username → *Try Another Way* → *Passkey* → Face ID. With the switch on, this path still works from the password page.

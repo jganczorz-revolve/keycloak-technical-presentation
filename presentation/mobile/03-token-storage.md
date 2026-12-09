@@ -50,3 +50,5 @@ flowchart TB
 ```
 
 **Rule of thumb for the talk:** choose offline tokens when "never log me out" on the device matters most. Choose the SSO session when the app relies on Keycloak's browser-based self-service (AIA, passkeys, Account Console) or other apps should share the login.
+
+The passkey and the SSO cookie are separate things. The passkey lives in the platform's passkey provider, tied to Keycloak's host name. The SSO cookie lives in the browser's cookie jar. The system browser gets both, and a WebView gets neither by default. See [where else the passkey works](01-login-flow.md#where-else-the-passkey-works-system-browser-external-browser-webview).
